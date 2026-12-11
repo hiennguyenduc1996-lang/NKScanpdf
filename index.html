@@ -44,71 +44,63 @@
     <symbol id="i-flash" viewBox="0 0 24 24"><path class="acc" d="M13.5 2.5L5.5 13.5h6l-1 8 8-11h-6z"/></symbol>
     <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3.5H6.5A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8.5z"/><path d="M14 3.5v5h5"/><path class="acc-s" d="M8.5 13.5h7M8.5 16.5h5"/></symbol>
   </svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle class="acc" cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
 
-  <!-- ===== Màn hình chính ===== -->
+  <!-- ===== Thư viện tài liệu ===== -->
   <section id="home" class="view">
     <header class="appbar">
       <img class="appbar-logo" src="icons/icon-64.png" alt="">
       <div class="brand"><span class="b-nk">NK</span><span class="b-rest">Scanpdf</span></div>
-      <span class="ver app-ver">v14.0</span>
+      <span class="ver app-ver">v15.0</span>
       <span class="spacer"></span>
       <button id="btnInstall" class="install hidden">Cài app</button>
+      <button id="btnSettings" class="appbar-btn" aria-label="Cài đặt"><svg class="ic light"><use href="#i-gear"/></svg></button>
       <button id="btnInfo" class="appbar-btn" aria-label="Hướng dẫn"><svg class="ic light"><use href="#i-info"/></svg></button>
     </header>
 
     <nav class="ribbon">
-      <button id="btnCamera" class="rb"><svg class="ic"><use href="#i-camera"/></svg>Chụp</button>
-      <button id="btnGallery" class="rb"><svg class="ic"><use href="#i-folder"/></svg>Chọn ảnh</button>
+      <button id="btnCamera" class="rb"><svg class="ic"><use href="#i-camera"/></svg>Quét</button>
       <button id="btnCCCD" class="rb"><svg class="ic"><use href="#i-card"/></svg>CCCD</button>
+      <button id="btnGallery" class="rb"><svg class="ic"><use href="#i-folder"/></svg>Nhập ảnh</button>
       <span class="rb-sep"></span>
-      <button id="btnExport" class="rb" disabled><svg class="ic"><use href="#i-export"/></svg>Xuất PDF</button>
-      <button id="btnClear" class="rb" disabled><svg class="ic"><use href="#i-trash"/></svg>Xóa hết</button>
+      <button id="btnSettings2" class="rb"><svg class="ic"><use href="#i-gear"/></svg>Cài đặt</button>
     </nav>
-
-    <div class="doctabs">
-      <label class="doctab">
-        <svg class="ic sm"><use href="#i-pdf"/></svg>
-        <input id="docName" class="doc-name" aria-label="Tên tài liệu" spellcheck="false">
-        <svg class="ic xs"><use href="#i-edit"/></svg>
-      </label>
-    </div>
 
     <main class="workspace">
       <div id="welcome" class="welcome">
         <img class="w-logo" src="icons/icon-192.png" alt="NKScanpdf">
         <div class="w-brand"><span class="b-nk">NK</span><span class="b-rest">SCANPDF</span></div>
-        <p class="w-desc">Chụp tài liệu, làm nét và xuất PDF ngay trên điện thoại. Chụp cả CCCD 2 mặt trên 1 trang.</p>
-        <button id="tileCamera" class="btn-main"><svg class="ic light"><use href="#i-camera"/></svg>Chụp tài liệu</button>
+        <p class="w-desc">Quét tài liệu bằng camera: tự nhận mép giấy (OpenCV), nắn phẳng, làm nét và xuất PDF. Chụp CCCD 2 mặt trên 1 trang.</p>
+        <button id="tileCamera" class="btn-main"><svg class="ic light"><use href="#i-camera"/></svg>Quét tài liệu</button>
         <div class="tiles">
-          <button id="tileGallery" class="tile"><svg class="ic lg"><use href="#i-folder"/></svg>Chọn ảnh</button>
+          <button id="tileGallery" class="tile"><svg class="ic lg"><use href="#i-folder"/></svg>Nhập ảnh</button>
           <button id="tileCCCD" class="tile"><svg class="ic lg"><use href="#i-card"/></svg>Chụp CCCD</button>
           <button id="tileHelp" class="tile"><svg class="ic lg"><use href="#i-help"/></svg>Hướng dẫn</button>
           <button id="tileInstall" class="tile"><svg class="ic lg"><use href="#i-install"/></svg>Cài app</button>
         </div>
-        <p class="author">Tác giả: Nguyễn Đức Hiền · THCS &amp; THPT Nguyễn Khuyến · <span class="app-ver">v14.0</span></p>
+        <p class="author">Tác giả: Nguyễn Đức Hiền · THCS &amp; THPT Nguyễn Khuyến · <span class="app-ver">v15.0</span></p>
       </div>
 
-      <div id="pagesWrap" class="pages-wrap hidden">
-        <div class="side-title">Trang</div>
-        <div id="pages" class="pages"></div>
+      <div id="libWrap" class="hidden">
+        <div class="side-title">Tài liệu</div>
+        <div id="docs" class="docs"></div>
       </div>
     </main>
 
-    <button id="fab" class="fab hidden" aria-label="Chụp thêm"><svg class="ic light"><use href="#i-camera"/></svg></button>
-
-    <footer class="statusbar"><span id="status">Sẵn sàng</span></footer>
-
-    <input id="fileCamera" type="file" accept="image/*" capture="environment" hidden>
-    <input id="fileGallery" type="file" accept="image/*" multiple hidden>
+    <button id="fab" class="fab hidden" aria-label="Quét tài liệu mới"><svg class="ic light"><use href="#i-camera"/></svg></button>
+    <footer class="statusbar"><span id="status">Sẵn sàng</span><span id="engine" class="engine"></span></footer>
   </section>
 
-  <!-- ===== Camera trực tiếp (tự dò mép giấy) ===== -->
+  <!-- ===== Camera ===== -->
   <section id="camera" class="view camera hidden">
     <video id="camVideo" playsinline muted autoplay></video>
     <canvas id="camOverlay"></canvas>
     <div id="camFlash" class="cam-flash"></div>
     <header class="cam-top">
-      <button id="camClose" class="cam-ic" aria-label="Đóng camera"><svg class="ic light"><use href="#i-x"/></svg></button>
+      <button id="camClose" class="cam-ic" aria-label="Dừng"><svg class="ic light"><use href="#i-x"/></svg></button>
       <div class="cam-modes">
         <button id="camModeDoc" class="cam-chip">Tài liệu</button>
         <button id="camModeCard" class="cam-chip">CCCD</button>
@@ -117,19 +109,85 @@
     </header>
     <div id="camHint" class="cam-hint">Đưa tài liệu vào khung hình</div>
     <footer class="cam-bottom">
-      <button id="camGallery" class="cam-side"><svg class="ic light"><use href="#i-folder"/></svg>Chọn ảnh</button>
-      <button id="camShutter" class="cam-shutter" aria-label="Chụp">
-        <svg viewBox="0 0 80 80"><circle class="trk" cx="40" cy="40" r="36"/><circle id="shutterRing" class="prog" cx="40" cy="40" r="36"/></svg>
-        <span></span>
-      </button>
+      <div class="cam-left">
+        <button id="camThumb" class="cam-thumb hidden" aria-label="Xem lại"><span id="camCount">0</span></button>
+        <button id="camGallery" class="cam-side"><svg class="ic light"><use href="#i-folder"/></svg>Nhập ảnh</button>
+      </div>
+      <button id="camShutter" class="cam-shutter" aria-label="Chụp"><span></span></button>
       <div class="cam-right">
-        <button id="camAuto" class="cam-auto"><b>Tự chụp: Bật</b></button>
+        <button id="camAuto" class="cam-auto"><b>Tự chụp: Tắt</b></button>
         <button id="camDone" class="btn-gold">Đóng</button>
       </div>
     </footer>
   </section>
 
-  <!-- ===== Xem trang đã scan ===== -->
+  <!-- ===== Xem lại lượt chụp ===== -->
+  <section id="review" class="view editor hidden">
+    <header class="appbar">
+      <button id="rvCancel" class="appbar-text">Hủy</button>
+      <span id="rvTitle" class="appbar-title">Xem lại</span>
+      <button id="rvSave" class="btn-gold">Lưu</button>
+    </header>
+    <div class="workspace">
+      <p id="rvInfo" class="info"></p>
+      <div id="rvGrid" class="pages"></div>
+    </div>
+    <nav class="ribbon bottom">
+      <button id="rvMore" class="rb"><svg class="ic"><use href="#i-camera"/></svg>Chụp tiếp</button>
+      <button id="rvGallery" class="rb"><svg class="ic"><use href="#i-folder"/></svg>Nhập ảnh</button>
+      <button id="rvCard" class="rb"><svg class="ic"><use href="#i-card"/></svg>Thẻ/CCCD</button>
+    </nav>
+  </section>
+
+  <!-- ===== Chỉnh 4 góc ===== -->
+  <section id="crop" class="view editor hidden">
+    <header class="appbar">
+      <button id="cropCancel" class="appbar-text">Hủy</button>
+      <span class="appbar-title">Chỉnh 4 góc</span>
+      <button id="cropDone" class="btn-gold">Xong</button>
+    </header>
+    <div id="cropStage" class="stage">
+      <canvas id="cropCanvas"></canvas>
+      <canvas id="loupe" class="loupe hidden" width="120" height="120"></canvas>
+      <div id="cropBusy" class="busy hidden"><div class="spinner"></div>Đang nhận diện…</div>
+    </div>
+    <nav class="ribbon bottom">
+      <button id="cropAuto" class="rb"><svg class="ic"><use href="#i-auto"/></svg>Tự động</button>
+      <button id="cropFull" class="rb"><svg class="ic"><use href="#i-full"/></svg>Toàn khung</button>
+      <button id="cropRotL" class="rb"><svg class="ic"><use href="#i-rotl"/></svg>Xoay trái</button>
+      <button id="cropRotR" class="rb"><svg class="ic"><use href="#i-rotr"/></svg>Xoay phải</button>
+      <button id="cropDel" class="rb"><svg class="ic"><use href="#i-trash"/></svg>Xóa</button>
+    </nav>
+  </section>
+
+  <!-- ===== Tài liệu ===== -->
+  <section id="doc" class="view editor hidden">
+    <header class="appbar">
+      <button id="docBack" class="appbar-text">‹ Thư viện</button>
+      <button id="docTitle" class="appbar-title doc-title"><span id="docName"></span> <svg class="ic xs light"><use href="#i-edit"/></svg></button>
+      <button id="docShare" class="appbar-btn" aria-label="Chia sẻ PDF"><svg class="ic light"><use href="#i-share"/></svg></button>
+    </header>
+    <nav class="ribbon" id="filterBar">
+      <button class="rb" data-f="document"><svg class="ic"><use href="#i-magic"/></svg>Tài liệu</button>
+      <button class="rb" data-f="bw"><svg class="ic"><use href="#i-bw"/></svg>Đen trắng</button>
+      <button class="rb" data-f="gray"><svg class="ic"><use href="#i-gray"/></svg>Xám</button>
+      <button class="rb" data-f="original"><svg class="ic"><use href="#i-color"/></svg>Gốc</button>
+    </nav>
+    <div id="bwRow" class="bw-row hidden">
+      <span>Độ đậm</span><input id="bwLevel" type="range" min="0" max="100" step="5" value="50"><b id="bwVal">50</b>
+    </div>
+    <div class="workspace">
+      <div id="docPages" class="pages"></div>
+    </div>
+    <nav class="ribbon bottom">
+      <button id="docAdd" class="rb"><svg class="ic"><use href="#i-camera"/></svg>Thêm trang</button>
+      <button id="docImport" class="rb"><svg class="ic"><use href="#i-folder"/></svg>Nhập ảnh</button>
+      <button id="docRedetect" class="rb"><svg class="ic"><use href="#i-auto"/></svg>Nhận lại góc</button>
+      <button id="docExport" class="rb"><svg class="ic"><use href="#i-export"/></svg>Xuất PDF</button>
+    </nav>
+  </section>
+
+  <!-- ===== Xem 1 trang ===== -->
   <section id="viewer" class="view editor hidden">
     <header class="appbar">
       <button id="vwBack" class="appbar-text">‹ Trang</button>
@@ -143,52 +201,10 @@
       <button id="vwNext" class="vw-nav right" aria-label="Trang sau"><svg class="ic"><use href="#i-right"/></svg></button>
     </div>
     <nav class="ribbon bottom">
-      <button id="vwEdit" class="rb"><svg class="ic"><use href="#i-full"/></svg>Cắt lại</button>
-      <button id="vwFilter" class="rb"><svg class="ic"><use href="#i-magic"/></svg>Chế độ ảnh</button>
+      <button id="vwEdit" class="rb"><svg class="ic"><use href="#i-full"/></svg>Chỉnh góc</button>
+      <button id="vwRot" class="rb"><svg class="ic"><use href="#i-rotr"/></svg>Xoay</button>
       <button id="vwShare2" class="rb"><svg class="ic"><use href="#i-share"/></svg>Chia sẻ</button>
       <button id="vwDel" class="rb"><svg class="ic"><use href="#i-trash"/></svg>Xóa</button>
-    </nav>
-  </section>
-
-  <!-- ===== Cắt góc ===== -->
-  <section id="crop" class="view editor hidden">
-    <header class="appbar">
-      <button id="cropCancel" class="appbar-text">Hủy</button>
-      <span class="appbar-title">Chỉnh khung vùng cắt</span>
-      <button id="cropNext" class="btn-gold">Tiếp</button>
-    </header>
-    <div id="cropStage" class="stage">
-      <canvas id="cropCanvas"></canvas>
-      <canvas id="loupe" class="loupe hidden" width="120" height="120"></canvas>
-    </div>
-    <nav class="ribbon bottom">
-      <button id="cropRetake" class="rb"><svg class="ic"><use href="#i-retake"/></svg>Chụp lại</button>
-      <button id="cropCard" class="rb"><svg class="ic"><use href="#i-card"/></svg>Thẻ/CCCD</button>
-      <button id="cropAuto" class="rb"><svg class="ic"><use href="#i-auto"/></svg><b>Tự động</b></button>
-      <button id="cropFull" class="rb"><svg class="ic"><use href="#i-full"/></svg>Toàn ảnh</button>
-      <button id="cropRotL" class="rb"><svg class="ic"><use href="#i-rotl"/></svg>Xoay trái</button>
-      <button id="cropRotR" class="rb"><svg class="ic"><use href="#i-rotr"/></svg>Xoay phải</button>
-    </nav>
-  </section>
-
-  <!-- ===== Bộ lọc ===== -->
-  <section id="filter" class="view editor hidden">
-    <header class="appbar">
-      <button id="filterBack" class="appbar-text">‹ Cắt lại</button>
-      <span class="appbar-title">Chọn chế độ ảnh</span>
-      <button id="filterSave" class="btn-gold">Lưu</button>
-    </header>
-    <div class="stage">
-      <canvas id="filterCanvas" class="paper"></canvas>
-      <div id="busy" class="busy hidden"><div class="spinner"></div>Đang xử lý…</div>
-    </div>
-    <nav class="ribbon bottom" id="filterBar">
-      <button class="rb" data-f="magic"><svg class="ic"><use href="#i-magic"/></svg>Làm nét</button>
-      <button class="rb" data-f="original"><svg class="ic"><use href="#i-color"/></svg>Màu gốc</button>
-      <button class="rb" data-f="gray"><svg class="ic"><use href="#i-gray"/></svg>Xám</button>
-      <button class="rb" data-f="bw"><svg class="ic"><use href="#i-bw"/></svg>Đen trắng</button>
-      <span class="rb-sep"></span>
-      <button class="rb" id="filterFlat"><svg class="ic"><use href="#i-flat"/></svg>Làm phẳng</button>
     </nav>
   </section>
 
@@ -220,7 +236,7 @@
         <p id="sheetInfo" class="info"></p>
         <button id="doShare" class="btn-main"><svg class="ic light"><use href="#i-share"/></svg>Chia sẻ PDF</button>
         <button id="doDownload" class="btn-gold wide"><svg class="ic dark"><use href="#i-down"/></svg>Tải PDF về máy</button>
-        <button id="doImages" class="btn-plain"><svg class="ic"><use href="#i-down"/></svg>Tải từng trang (JPG)</button>
+        <button id="doImages" class="btn-plain"><svg class="ic"><use href="#i-down"/></svg>Chia sẻ / tải từng trang (JPG)</button>
         <button id="sheetClose" class="btn-link">Đóng</button>
       </div>
     </div>
@@ -247,19 +263,42 @@
     </div>
   </div>
 
+  <!-- ===== Cài đặt ===== -->
+  <div id="settings" class="dlg-backdrop hidden">
+    <div class="dlg">
+      <div class="dlg-head"><svg class="ic light"><use href="#i-gear"/></svg>Cài đặt</div>
+      <div class="dlg-body">
+        <fieldset class="group">
+          <legend>Quét</legend>
+          <label class="row">Bộ lọc mặc định
+            <select id="setFilter">
+              <option value="document">Tài liệu (làm nét)</option>
+              <option value="bw">Đen trắng</option>
+              <option value="gray">Xám</option>
+              <option value="original">Gốc</option>
+            </select>
+          </label>
+          <label class="row">Tự chụp khi giữ yên<input id="setAuto" type="checkbox" class="switch"></label>
+        </fieldset>
+        <p class="info">CCCD luôn giữ màu gốc. Ảnh gốc từ camera được giữ lại để bạn chỉnh góc, đổi bộ lọc bất cứ lúc nào.</p>
+        <p id="setEngine" class="info"></p>
+        <button id="setClose" class="btn-main">Xong</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== Hướng dẫn ===== -->
   <div id="help" class="dlg-backdrop hidden">
     <div class="dlg">
       <div class="dlg-head"><svg class="ic light"><use href="#i-help"/></svg>Hướng dẫn</div>
       <div class="dlg-body help">
-        <p><b>1. Chụp</b> – khung xanh trên camera chính là vùng sẽ cắt (bám theo vùng chữ, bỏ bàn ghế và trang bên cạnh). Giữ yên máy, khung chuyển vàng là app tự chụp.</p>
-        <p><b>Chỉnh khung</b> – kéo 4 góc, hoặc kéo nút giữa cạnh để dời cả cạnh. Nút <i>Tự động / Theo mép / Theo chữ</i> đổi cách nhận diện. Nút <i>Làm phẳng</i> kéo thẳng dòng chữ trang sách bị cong.</p>
-        <p><b>2. Chọn chế độ</b> – <i>Làm nét</i> cho giấy chữ (khử bóng, nền trắng); <i>Màu gốc</i> cho ảnh màu, CCCD.</p>
-        <p><b>3. CCCD</b> – bấm <i>CCCD</i>, chụp mặt trước rồi mặt sau. Khi xuất A4, 2 mặt nằm trên 1 hàng, trái – phải, đúng kích thước thật.</p>
-        <p><b>4. Chụp sai?</b> – bấm <i>Chụp lại</i> ở màn kéo góc, hoặc <i>✕</i> dưới trang để xóa, <i>✎</i> để sửa.</p>
+        <p><b>1. Quét</b> – đưa giấy vào khung hình. Khung xanh là mép giấy app nhận được (OpenCV), giữ yên máy thì khung chuyển vàng. Bấm nút chụp, lật trang và chụp tiếp. Muốn app tự chụp: bật <i>Tự chụp</i>.</p>
+        <p><b>2. Xem lại</b> – bấm <i>Xong</i>. App nhận lại mép giấy trên ảnh nét, trang nào ghi <i>Kiểm tra góc</i> thì bấm vào để kéo 4 góc. Bấm <i>Lưu</i> để cất vào thư viện.</p>
+        <p><b>3. Tài liệu</b> – chọn bộ lọc <i>Tài liệu / Đen trắng / Xám / Gốc</i> cho cả tài liệu, xoay, đổi thứ tự, xóa trang, đổi tên rồi <i>Xuất PDF</i> hoặc chia sẻ từng trang.</p>
+        <p><b>4. CCCD</b> – bấm <i>CCCD</i>, chụp mặt trước rồi mặt sau. Khi xuất A4, 2 mặt nằm trên 1 hàng, đúng kích thước thật.</p>
         <p><b>5. Cài app</b> – Android (Chrome): bấm <i>Cài app</i>. iPhone (Safari): nút Chia sẻ → <i>Thêm vào MH chính</i>.</p>
-        <p class="muted">Ảnh chỉ xử lý và lưu trên máy của bạn, không gửi lên mạng.</p>
-        <p class="muted">Phiên bản đang dùng: <b class="app-ver">v14.0</b></p>
+        <p class="muted">Ảnh chỉ xử lý và lưu trên máy của bạn, không gửi lên mạng. Nhận diện mép giấy dựa trên OpenScan (Apache-2.0) và OpenCV.</p>
+        <p class="muted">Phiên bản đang dùng: <b class="app-ver">v15.0</b></p>
         <button id="helpClose" class="btn-main">Đã hiểu</button>
       </div>
     </div>
@@ -267,9 +306,12 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <input id="fileGallery" type="file" accept="image/*" multiple hidden>
+  <input id="fileCamera" type="file" accept="image/*" capture="environment" hidden>
+
   <script src="db.js"></script>
-  <script src="scan.js"></script>
   <script src="pdf.js"></script>
+  <script src="scanner.js"></script>
   <script src="camera.js"></script>
   <script src="app.js"></script>
 </body>

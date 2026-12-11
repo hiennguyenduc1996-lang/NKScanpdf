@@ -167,7 +167,7 @@ button:disabled { cursor: default; }
 }
 
 /* ---- Camera trực tiếp ---- */
-.camera { background: #000; z-index: 9; color: #fff; }
+.camera { background: #000; z-index: 15; color: #fff; }
 #camVideo, #camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #camVideo { object-fit: contain; }
 .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
@@ -192,14 +192,13 @@ button:disabled { cursor: default; }
   position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   padding: 14px 14px calc(18px + var(--safe-b)); background: linear-gradient(0deg, rgba(14,37,87,.85), rgba(14,37,87,0));
 }
-.cam-side { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; justify-self: start; padding: 4px 8px; }
-.cam-shutter { position: relative; width: 80px; height: 80px; }
-.cam-shutter svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.cam-shutter circle { fill: none; stroke-width: 5; }
-.cam-shutter .trk { stroke: rgba(255,255,255,.85); }
-.cam-shutter .prog { stroke: var(--vang); stroke-dasharray: 226; stroke-dashoffset: 226; stroke-linecap: round; transition: stroke-dashoffset .12s linear; }
-.cam-shutter span { position: absolute; inset: 11px; border-radius: 50%; background: linear-gradient(135deg, #3B82E8, #1F5FBF); }
-.cam-shutter:active span { transform: scale(.92); }
+.cam-side { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; padding: 4px 4px; }
+.cam-shutter { position: relative; width: 78px; height: 78px; border-radius: 50%; border: 5px solid rgba(255,255,255,.9); justify-self: center; }
+.cam-shutter span { position: absolute; inset: 6px; border-radius: 50%; background: linear-gradient(135deg, #3B82E8, #1F5FBF); }
+.cam-shutter:active span { transform: scale(.9); }
+.cam-left { justify-self: start; display: flex; align-items: center; gap: 10px; }
+.cam-thumb { position: relative; width: 52px; height: 52px; border-radius: 8px; border: 2px solid var(--vang); background: #223 center/cover no-repeat; }
+.cam-thumb span { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--vang); color: #0A1A40; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .cam-right { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .cam-auto { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,.35); color: #DCE9FB; }
 .cam-auto.on { color: var(--vang); border: 1px solid rgba(242,196,109,.6); }
@@ -219,7 +218,9 @@ button:disabled { cursor: default; }
 }
 .vw-nav.left { left: 6px; } .vw-nav.right { right: 6px; }
 .vw-nav:disabled { opacity: .25; }
-#viewer { z-index: 11; }
+#review { z-index: 11; }
+#viewer { z-index: 12; }
+#crop { z-index: 13; }
 .loupe { position: absolute; top: 12px; left: 12px; width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--vang); box-shadow: 0 2px 10px rgba(0,0,0,.5); pointer-events: none; }
 .busy { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: rgba(217,230,246,.8); font-weight: 600; color: var(--xanh-dam); }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--xanh-vien); border-top-color: var(--xanh); animation: spin .8s linear infinite; }
@@ -256,3 +257,33 @@ button:disabled { cursor: default; }
   background: #0E2557; color: #fff; padding: 10px 16px; border-radius: 10px; border-left: 4px solid var(--vang);
   font-size: 14px; z-index: 30; max-width: 90vw; box-shadow: 0 4px 14px rgba(0,0,0,.25);
 }
+
+/* ---- v15: thư viện, xem lại, tài liệu ---- */
+.docs { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.docrow { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--xanh-vien); border-radius: 12px; padding: 8px 6px 8px 8px; cursor: pointer; }
+.docrow:active { background: #EAF2FD; }
+.dthumb { width: 54px; height: 72px; flex: none; background: #EEF4FC; border: 1px solid var(--vien-trang); border-radius: 4px; overflow: hidden; }
+.dthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dthumb.loading img { visibility: hidden; }
+.dmeta { flex: 1; min-width: 0; }
+.dname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsub { color: var(--chu-mo); font-size: 12.5px; margin-top: 3px; }
+.docrow > button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 9px; flex: none; }
+.docrow > button:active { background: #D6E6FB; }
+.docrow > button .ic { width: 21px; height: 21px; }
+.docrow > .del .ic { stroke: var(--do); }
+.page .thumb .pending { display: none; }
+.page .thumb.loading .pending { display: grid; }
+.page .thumb.loading img { opacity: .35; }
+.page .thumb.failed img { opacity: .2; }
+.page .badge.warn { top: auto; bottom: 6px; right: 6px; background: var(--do); color: #fff; }
+#review .workspace, #doc .workspace { padding-bottom: 20px; }
+#review .info { margin: 0 2px 12px; }
+.doc-title { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #fff; }
+.doc-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bw-row { display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: #F5F9FE; border-bottom: 1px solid var(--xanh-vien); font-size: 13px; }
+.bw-row input { flex: 1; accent-color: var(--xanh); }
+.bw-row b { width: 28px; text-align: right; color: var(--xanh-dam); }
+.engine { float: right; color: var(--xanh-dam); font-weight: 600; }
+.switch { width: 22px; height: 22px; accent-color: var(--xanh); }
+.btn-gold:disabled { opacity: .5; }
