@@ -1,6 +1,6 @@
 // NKScanpdf — luồng làm việc theo OpenScan: Thư viện -> Camera -> Xem lại -> Tài liệu -> Xuất.
 // SỐ PHIÊN BẢN: mỗi lần phát hành tăng 1, đồng thời đổi CACHE trong sw.js thành 'nkscanpdf-v<số>'.
-const APP_VERSION = '16.0';
+const APP_VERSION = '17.0';
 (() => {
   document.querySelectorAll('.app-ver').forEach((el) => { el.textContent = 'v' + APP_VERSION; });
   const $ = (id) => document.getElementById(id);
