@@ -1279,7 +1279,7 @@
   //  1) chia cho nền giấy từng kênh (khử bóng lớn, ám màu)
   //  2) chia tiếp cho nền giấy CỤC BỘ (lọc lớn nhất ~0,5% cạnh ảnh) -> xóa bóng gáy sách, bóng tay
   //  3) đường cong đẩy mạnh nền: chữ in mờ từ mặt sau trang (sáng ~75–90% giấy) thành trắng hẳn, chữ thật đậm đen
-  const DOC = { black: 0.30, white: 0.82, gamma: 1.4, detail: 2.0, dThr: 0.025 };
+  const DOC = { black: 0.30, white: 0.82, gamma: 1.4, detail: 2.0, dThr: 0.025, ink: 0.55 };
   function applyDocV14(d, w, h) {
     // xử lý TẠI CHỖ trên ảnh vào (đã là bản sao riêng của trang) -> tiết kiệm bộ nhớ trên điện thoại
     const n = w * h, p = d instanceof Uint8ClampedArray ? d : new Uint8ClampedArray(d.buffer, d.byteOffset, d.length);
@@ -1324,8 +1324,15 @@
     // chữ hằn từ mặt sau thì nhòe, gần như không có chi tiết này nên vẫn bị đẩy thành trắng
     // (trung bình 9 điểm cách nhau rb px, tính ngay khi dùng -> không cần thêm mảng)
     const rb = Math.max(1, Math.round(Math.max(w, h) / 1100));
-    const curve = new Uint8Array(1229);
-    for (let k = 0; k < curve.length; k++) { let v = (k / 1024 - DOC.black) / (DOC.white - DOC.black); v = v <= 0 ? 0 : v >= 1 ? 1 : Math.pow(v, DOC.gamma); curve[k] = Math.round(v * 255); }
+    // 2 đường cong: "mạnh" đẩy mọi vùng xám nhạt thành trắng (xóa chữ in mờ mặt sau, vết bẩn);
+    // "mềm" (của bản v14/v16) giữ trọn viền nét chữ -> chữ dày, đen đặc như CamScanner.
+    // Điểm nằm sát một nét đậm thật dùng đường cong mềm, còn lại dùng đường cong mạnh.
+    const curve = new Uint8Array(1229), soft = new Uint8Array(1229);
+    for (let k = 0; k < curve.length; k++) {
+      const t = k / 1024;
+      let v = (t - DOC.black) / (DOC.white - DOC.black); v = v <= 0 ? 0 : v >= 1 ? 1 : Math.pow(v, DOC.gamma); curve[k] = Math.round(v * 255);
+      let u = (Math.pow(Math.min(1, t), 1.6) - 0.05) / 0.85; u = u <= 0 ? 0 : u >= 1 ? 1 : u; soft[k] = Math.round(u * 255);
+    }
     // lượt 2
     for (let y = 0, i = 0; y < h; y++) {
       rowBg(y);
@@ -1335,7 +1342,11 @@
         const Lr = Math.min(1.2, 0.299 * r1 + 0.587 * g1 + 0.114 * b1), N = L[i];
         const k = Lr > 0.002 ? N / Lr : 1;
         const xa = x >= rb ? -rb : 0, xb = x < w - rb ? rb : 0, ya = y >= rb ? -rb * w : 0, yb = y < h - rb ? rb * w : 0;
-        const bn = (L[i + ya + xa] + L[i + ya] + L[i + ya + xb] + L[i + xa] + N + L[i + xb] + L[i + yb + xa] + L[i + yb] + L[i + yb + xb]) / 9;
+        const a0 = L[i + ya + xa], a1 = L[i + ya], a2 = L[i + ya + xb], a3 = L[i + xa], a5 = L[i + xb], a6 = L[i + yb + xa], a7 = L[i + yb], a8 = L[i + yb + xb];
+        const bn = (a0 + a1 + a2 + a3 + N + a5 + a6 + a7 + a8) / 9;
+        // điểm tối nhất quanh đây: < DOC.ink nghĩa là sát nét chữ thật
+        const mnb = Math.min(N, a0, a1, a2, a3, a5, a6, a7, a8);
+        const ws = mnb <= DOC.ink - 0.1 ? 1 : mnb >= DOC.ink ? 0 : (DOC.ink - mnb) / 0.1;
         let dt = N - bn; dt = dt < -DOC.dThr ? DOC.detail * (dt + DOC.dThr) : 0;
         r1 = r1 * k + dt; g1 = g1 * k + dt; b1 = b1 * k + dt;
         if (r1 > 1.2) r1 = 1.2; if (g1 > 1.2) g1 = 1.2; if (b1 > 1.2) b1 = 1.2;
@@ -1345,9 +1356,13 @@
         const chroma = mx - mn, lo = Lq > 0.78 ? 0.29 : 0.15;
         const keep = chroma <= lo ? 0 : chroma >= lo + 0.2 ? 1 : (chroma - lo) / 0.2;
         r1 = Lq + (r1 - Lq) * keep; g1 = Lq + (g1 - Lq) * keep; b1 = Lq + (b1 - Lq) * keep;
-        p[q] = curve[r1 <= 0 ? 0 : Math.min(1228, (r1 * 1024) | 0)];
-        p[q + 1] = curve[g1 <= 0 ? 0 : Math.min(1228, (g1 * 1024) | 0)];
-        p[q + 2] = curve[b1 <= 0 ? 0 : Math.min(1228, (b1 * 1024) | 0)];
+        const kr = r1 <= 0 ? 0 : Math.min(1228, (r1 * 1024) | 0), kg = g1 <= 0 ? 0 : Math.min(1228, (g1 * 1024) | 0), kb = b1 <= 0 ? 0 : Math.min(1228, (b1 * 1024) | 0);
+        if (ws === 0) { p[q] = curve[kr]; p[q + 1] = curve[kg]; p[q + 2] = curve[kb]; }
+        else { // lấy chỗ tối hơn của 2 đường cong (đường cong mềm chỉ làm nét đậm thêm, không làm nền xám đi)
+          p[q] = curve[kr] + (Math.min(curve[kr], soft[kr]) - curve[kr]) * ws;
+          p[q + 1] = curve[kg] + (Math.min(curve[kg], soft[kg]) - curve[kg]) * ws;
+          p[q + 2] = curve[kb] + (Math.min(curve[kb], soft[kb]) - curve[kb]) * ws;
+        }
         p[q + 3] = 255;
       }
     }

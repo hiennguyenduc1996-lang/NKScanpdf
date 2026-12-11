@@ -1,6 +1,6 @@
 // NKScanpdf — luồng làm việc theo OpenScan: Thư viện -> Camera -> Xem lại -> Tài liệu -> Xuất.
 // SỐ PHIÊN BẢN: mỗi lần phát hành tăng 1, đồng thời đổi CACHE trong sw.js thành 'nkscanpdf-v<số>'.
-const APP_VERSION = '18.0';
+const APP_VERSION = '18.1';
 (() => {
   document.querySelectorAll('.app-ver').forEach((el) => { el.textContent = 'v' + APP_VERSION; });
   const $ = (id) => document.getElementById(id);
@@ -51,7 +51,7 @@ const APP_VERSION = '18.0';
     return (f === 'original' ? 'original' : 'document') + (flat ? '+flat' : '');
   };
   // FX: đổi số này mỗi khi sửa bộ lọc -> ảnh đã lưu sẵn (ảnh nhỏ, bản nét) được làm lại theo bộ lọc mới
-  const FX = 'fx3';
+  const FX = 'fx4';
   const renderKey = (p, f) => `${FX}|${quadKey(p.quad)}|${p.rotation || 0}|${f}|${p.card ? 1 : 0}`;
 
   // ảnh nhỏ: id|key -> objectURL (dùng chung giữa các màn)
