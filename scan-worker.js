@@ -51,14 +51,20 @@ function loadOpenCV() {
   return loading;
 }
 
-self.onmessage = async (e) => {
-  const { id, op, args } = e.data;
-  if (op === 'init') { loadOpenCV(); self.postMessage({ id, result: { backend } }); return; }
+// Làm LẦN LƯỢT từng việc (không chạy nhiều trang cùng lúc -> không nhân bộ nhớ, không bị hệ thống tắt).
+// Riêng nhận diện khung hình camera (nhỏ, nhanh) được chạy ngay để khung xanh không bị khựng.
+let chain = Promise.resolve();
+async function run(id, op, args) {
   try {
     const result = await Ops[op](args);
-    const transfer = [];
-    self.postMessage({ id, result, backend }, transfer);
+    self.postMessage({ id, result, backend });
   } catch (err) {
     self.postMessage({ id, error: String(err && err.message || err) });
   }
+}
+self.onmessage = (e) => {
+  const { id, op, args } = e.data;
+  if (op === 'init') { loadOpenCV(); self.postMessage({ id, result: { backend } }); return; }
+  if (op === 'detect') { run(id, op, args); return; }
+  chain = chain.then(() => run(id, op, args));
 };

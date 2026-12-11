@@ -1210,7 +1210,8 @@
   }
 
   // ---------- Làm nét TÀI LIỆU (bộ lọc của bản v14, người dùng đánh giá tốt) ----------
-  function bgGrid(lum, w, h) {
+  // src: mảng 1 kênh (stride 1) hoặc RGBA (stride 4, off = kênh) -> không cần chép riêng từng kênh
+  function bgGrid(lum, w, h, off = 0, stride = 1) {
     const B = Math.max(8, Math.round(Math.max(w, h) / 48));
     const gw = Math.ceil(w / B), gh = Math.ceil(h / B);
     const grid = new Float32Array(gw * gh);
@@ -1218,7 +1219,7 @@
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
       hist.fill(0); let cnt = 0;
       const xe = Math.min(w, (gx + 1) * B), ye = Math.min(h, (gy + 1) * B);
-      for (let y = gy * B; y < ye; y += 2) for (let x = gx * B; x < xe; x += 2) { hist[lum[y * w + x] >> 2]++; cnt++; }
+      for (let y = gy * B; y < ye; y += 2) for (let x = gx * B; x < xe; x += 2) { hist[lum[(y * w + x) * stride + off] >> 2]++; cnt++; }
       let need = cnt * 0.08, v = 63;
       for (; v > 0; v--) { need -= hist[v]; if (need <= 0) break; }
       grid[gy * gw + gx] = v * 4 + 2;
@@ -1280,10 +1281,9 @@
   //  3) đường cong đẩy mạnh nền: chữ in mờ từ mặt sau trang (sáng ~75–90% giấy) thành trắng hẳn, chữ thật đậm đen
   const DOC = { black: 0.30, white: 0.82, gamma: 1.4, detail: 2.0, dThr: 0.025 };
   function applyDocV14(d, w, h) {
-    const n = w * h, p = new Uint8ClampedArray(d);
-    const ch = [new Uint8Array(n), new Uint8Array(n), new Uint8Array(n)];
-    for (let i = 0; i < n; i++) { ch[0][i] = p[i * 4]; ch[1][i] = p[i * 4 + 1]; ch[2][i] = p[i * 4 + 2]; }
-    const grids = ch.map((c) => bgGrid(c, w, h));
+    // xử lý TẠI CHỖ trên ảnh vào (đã là bản sao riêng của trang) -> tiết kiệm bộ nhớ trên điện thoại
+    const n = w * h, p = d instanceof Uint8ClampedArray ? d : new Uint8ClampedArray(d.buffer, d.byteOffset, d.length);
+    const grids = [0, 1, 2].map((c) => bgGrid(p, w, h, c, 4));
     const { gw, gh, B } = grids[0];
     const cI = new Int32Array(w), cF = new Float32Array(w);
     for (let x = 0; x < w; x++) { const gx = Math.min(gw - 1.001, Math.max(0, x / B - 0.5)); cI[x] = gx | 0; cF[x] = gx - (gx | 0); }
@@ -1322,7 +1322,8 @@
     }
     // chi tiết nhỏ: nét in thật sắc cạnh (tối hơn hẳn xung quanh 1–2px) -> giữ được chữ in nhiệt mờ;
     // chữ hằn từ mặt sau thì nhòe, gần như không có chi tiết này nên vẫn bị đẩy thành trắng
-    const Bn = fBlur(L, w, h, Math.max(1, Math.round(Math.max(w, h) / 1100)));
+    // (trung bình 9 điểm cách nhau rb px, tính ngay khi dùng -> không cần thêm mảng)
+    const rb = Math.max(1, Math.round(Math.max(w, h) / 1100));
     const curve = new Uint8Array(1229);
     for (let k = 0; k < curve.length; k++) { let v = (k / 1024 - DOC.black) / (DOC.white - DOC.black); v = v <= 0 ? 0 : v >= 1 ? 1 : Math.pow(v, DOC.gamma); curve[k] = Math.round(v * 255); }
     // lượt 2
@@ -1333,7 +1334,9 @@
         let r1 = p[q] * bgR[x], g1 = p[q + 1] * bgG[x], b1 = p[q + 2] * bgB[x];
         const Lr = Math.min(1.2, 0.299 * r1 + 0.587 * g1 + 0.114 * b1), N = L[i];
         const k = Lr > 0.002 ? N / Lr : 1;
-        let dt = N - Bn[i]; dt = dt < -DOC.dThr ? DOC.detail * (dt + DOC.dThr) : 0;
+        const xa = x >= rb ? -rb : 0, xb = x < w - rb ? rb : 0, ya = y >= rb ? -rb * w : 0, yb = y < h - rb ? rb * w : 0;
+        const bn = (L[i + ya + xa] + L[i + ya] + L[i + ya + xb] + L[i + xa] + N + L[i + xb] + L[i + yb + xa] + L[i + yb] + L[i + yb + xb]) / 9;
+        let dt = N - bn; dt = dt < -DOC.dThr ? DOC.detail * (dt + DOC.dThr) : 0;
         r1 = r1 * k + dt; g1 = g1 * k + dt; b1 = b1 * k + dt;
         if (r1 > 1.2) r1 = 1.2; if (g1 > 1.2) g1 = 1.2; if (b1 > 1.2) b1 = 1.2;
         // khử ám màu ở điểm ít màu (chữ đen ngả nâu, vệt vàng); điểm nhiều màu (dấu đỏ, mực xanh) giữ màu
