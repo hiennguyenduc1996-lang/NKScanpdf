@@ -118,7 +118,13 @@
     }
     bmp.close && bmp.close();
     let r = rotateRGBA(img.data, img.w, img.h, rotation || 0);
-    const out = D().applyFilter(r.data, r.w, r.h, filter || 'document');
+    let f = String(filter || 'document');
+    if (f.endsWith('+flat')) { // làm phẳng trang cong (không áp cho CCCD)
+      f = f.slice(0, -5);
+      if (!card) { const fl = D().flatten(r.data, r.w, r.h); if (fl) r = { data: fl, w: r.w, h: r.h }; }
+    }
+    if (card && f === 'document') f = 'card'; // CCCD: bộ lọc riêng cho thẻ
+    const out = D().applyFilter(r.data, r.w, r.h, f);
     const c = toCanvas(out, r.w, r.h);
     const b = await toBlob(c, type || 'image/jpeg', quality || 0.92);
     return { blob: b, w: r.w, h: r.h };

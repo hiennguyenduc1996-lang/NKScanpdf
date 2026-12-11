@@ -54,7 +54,7 @@
     <header class="appbar">
       <img class="appbar-logo" src="icons/icon-64.png" alt="">
       <div class="brand"><span class="b-nk">NK</span><span class="b-rest">Scanpdf</span></div>
-      <span class="ver app-ver">v15.0</span>
+      <span class="ver app-ver">v16.0</span>
       <span class="spacer"></span>
       <button id="btnInstall" class="install hidden">Cài app</button>
       <button id="btnSettings" class="appbar-btn" aria-label="Cài đặt"><svg class="ic light"><use href="#i-gear"/></svg></button>
@@ -81,7 +81,7 @@
           <button id="tileHelp" class="tile"><svg class="ic lg"><use href="#i-help"/></svg>Hướng dẫn</button>
           <button id="tileInstall" class="tile"><svg class="ic lg"><use href="#i-install"/></svg>Cài app</button>
         </div>
-        <p class="author">Tác giả: Nguyễn Đức Hiền · THCS &amp; THPT Nguyễn Khuyến · <span class="app-ver">v15.0</span></p>
+        <p class="author">Tác giả: Nguyễn Đức Hiền · THCS &amp; THPT Nguyễn Khuyến · <span class="app-ver">v16.0</span></p>
       </div>
 
       <div id="libWrap" class="hidden">
@@ -170,6 +170,8 @@
     <nav class="ribbon" id="filterBar">
       <button class="rb" data-f="document"><svg class="ic"><use href="#i-magic"/></svg>Làm nét</button>
       <button class="rb" data-f="original"><svg class="ic"><use href="#i-color"/></svg>Gốc</button>
+      <span class="sep"></span>
+      <button class="rb" id="flatBtn" title="Kéo thẳng dòng chữ của trang sách bị cong"><svg class="ic"><use href="#i-flat"/></svg>Làm phẳng</button>
     </nav>
     <div class="workspace">
       <div id="docPages" class="pages"></div>
@@ -217,6 +219,13 @@
             <select id="optSize">
               <option value="a4">A4 (vừa trang)</option>
               <option value="fit">Theo kích thước ảnh</option>
+            </select>
+          </label>
+          <label class="row" id="optCardRow">Xếp CCCD
+            <select id="optCard">
+              <option value="pair">2 mặt cạnh nhau / 1 trang</option>
+              <option value="single">Mỗi mặt 1 trang</option>
+              <option value="real">Đúng kích thước thật (để in, photo)</option>
             </select>
           </label>
           <label class="row">Chất lượng
@@ -288,10 +297,10 @@
         <p><b>1. Quét</b> – đưa giấy vào khung hình. Khung xanh là mép giấy app nhận được (OpenCV), giữ yên máy thì khung chuyển vàng. Bấm nút chụp, lật trang và chụp tiếp. Muốn app tự chụp: bật <i>Tự chụp</i>.</p>
         <p><b>2. Xem lại</b> – bấm <i>Xong</i>. App nhận lại mép giấy trên ảnh nét, trang nào ghi <i>Kiểm tra góc</i> thì bấm vào để kéo 4 góc. Bấm <i>Lưu</i> để cất vào thư viện.</p>
         <p><b>3. Tài liệu</b> – chọn <i>Làm nét</i> (mặc định) hoặc <i>Gốc</i> cho cả tài liệu, xoay, đổi thứ tự, xóa trang, đổi tên rồi <i>Xuất PDF</i> hoặc chia sẻ từng trang.</p>
-        <p><b>4. CCCD</b> – bấm <i>CCCD</i>, chụp mặt trước rồi mặt sau. Khi xuất A4, 2 mặt nằm trên 1 hàng, đúng kích thước thật.</p>
+        <p><b>4. CCCD</b> – bấm <i>CCCD</i>, chụp mặt trước rồi mặt sau. Khi xuất PDF, chọn <i>Xếp CCCD</i>: 2 mặt cạnh nhau trên 1 trang (to, bằng nhau, cùng 1 hàng, lề nhỏ), mỗi mặt 1 trang, hoặc đúng kích thước thật.</p>
         <p><b>5. Cài app</b> – Android (Chrome): bấm <i>Cài app</i>. iPhone (Safari): nút Chia sẻ → <i>Thêm vào MH chính</i>.</p>
-        <p class="muted">Ảnh chỉ xử lý và lưu trên máy của bạn, không gửi lên mạng. Nhận diện mép giấy dựa trên OpenScan (Apache-2.0) và OpenCV.</p>
-        <p class="muted">Phiên bản đang dùng: <b class="app-ver">v15.0</b></p>
+        <p class="muted">Ảnh chỉ xử lý và lưu trên máy của bạn, không gửi lên mạng.</p>
+        <p class="muted">Phiên bản đang dùng: <b class="app-ver">v16.0</b></p>
         <button id="helpClose" class="btn-main">Đã hiểu</button>
       </div>
     </div>

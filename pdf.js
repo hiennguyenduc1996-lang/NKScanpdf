@@ -5,8 +5,25 @@ const PDF = (() => {
   const CARD = [85.6 * MM, 53.98 * MM]; // thẻ chuẩn ID-1 (CCCD, thẻ ngân hàng)
 
   // imgs: [{ bytes: Uint8Array (JPEG), w, h, card: bool }]; size: 'a4' | 'fit'
+  // cardMode (ảnh CCCD/thẻ): 'pair' = 2 mặt cạnh nhau trên 1 trang A4 ngang, to hết cỡ, lề nhỏ (mặc định)
+  //                         'single' = mỗi mặt 1 trang A4 ngang, to hết cỡ
+  //                         'real' = 2 mặt 1 hàng, đúng kích thước thật 85,6 × 54 mm (in để photo)
   // Trả về danh sách trang PDF: { pw, ph, items: [{ img, x, y, w, h }] } (toạ độ PDF, gốc dưới-trái)
-  function layout(imgs, size) {
+  const MARGIN = 6 * MM, GAP = 5 * MM;
+  // đặt các ảnh thành 1 hàng, cùng 1 kích thước ô, ảnh bằng nhau, căn giữa trang
+  function cardRow(group, pw, ph, slots) {
+    const cellW = (pw - 2 * MARGIN - GAP * (slots - 1)) / slots, cellH = ph - 2 * MARGIN;
+    // cùng 1 tỉ lệ cho mọi ảnh trong hàng -> 2 mặt to bằng nhau
+    const k = Math.min(...group.map((g) => Math.min(cellW / g.w, cellH / g.h)));
+    const dims = group.map((g) => [g.w * k, g.h * k]);
+    const rowW = dims.reduce((s, [w]) => s + w, 0) + GAP * (group.length - 1);
+    const rowH = Math.max(...dims.map(([, h]) => h));
+    let x = (pw - rowW) / 2;
+    const y0 = (ph - rowH) / 2;
+    return group.map((g, i) => { const [w, h] = dims[i]; const it = { img: g, x, y: y0 + (rowH - h) / 2, w, h }; x += w + GAP; return it; });
+  }
+  function layout(imgs, size, cardMode) {
+    cardMode = cardMode || 'pair';
     const sheets = [];
     if (size === 'fit') {
       for (const img of imgs) {
@@ -17,7 +34,12 @@ const PDF = (() => {
     }
     for (let i = 0; i < imgs.length; i++) {
       const img = imgs[i];
-      if (img.card) {
+      if (img.card && cardMode !== 'real') {
+        const [pw, ph] = [A4[1], A4[0]]; // A4 ngang: thẻ to nhất
+        const group = [img];
+        if (cardMode === 'pair' && imgs[i + 1] && imgs[i + 1].card) group.push(imgs[++i]);
+        sheets.push({ pw, ph, items: cardRow(group, pw, ph, cardMode === 'pair' ? 2 : 1) });
+      } else if (img.card) {
         // gom 2 thẻ liên tiếp (mặt trước trái + mặt sau phải) trên 1 hàng của trang A4, đúng kích thước thật
         const group = [img];
         if (imgs[i + 1] && imgs[i + 1].card) group.push(imgs[++i]);
@@ -45,8 +67,8 @@ const PDF = (() => {
     return sheets;
   }
 
-  function build(imgs, size = 'a4', title = 'Scan') {
-    const sheets = layout(imgs, size);
+  function build(imgs, size = 'a4', title = 'Scan', cardMode = 'pair') {
+    const sheets = layout(imgs, size, cardMode);
     const enc = new TextEncoder();
     const chunks = [];
     const offsets = [];

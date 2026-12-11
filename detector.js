@@ -1092,14 +1092,368 @@
     return out;
   }
 
-  /** filter id: 'document' | 'bw' | 'bw:<0..100>' | 'gray' | 'original' */
+  // ---------------- "Làm nét" (kiểu quét văn phòng: nền trắng tinh, chữ đen đậm, giữ màu mực/dấu) ----------------
+  // 1. Ước lượng màu NỀN GIẤY từng vùng, cho từng kênh màu (ô lưới, lấy các điểm sáng nhất trong ô),
+  //    ô bị chữ/ảnh lấp kín thì nội suy từ ô giấy xung quanh, rồi làm mượt.
+  // 2. Chia ảnh cho nền -> giấy = trắng, mất bóng đổ và ám vàng; nét chữ giữ nguyên màu.
+  // 3. Đường cong sáng: gần nền -> trắng hẳn (xóa vết in hằn/ố mờ), mực tối -> đậm hơn; tăng màu nhẹ cho dấu đỏ/chữ xanh.
+  // 4. Làm sắc nét (unsharp) theo độ sáng.
+  const MG = { grid: 36, white: 0.92, black: 0.25, gamma: 1.3, sat: 1.15, sharp: 1.6 };
+  function paperField(d, w, h) {
+    const cell = Math.max(8, Math.round(Math.max(w, h) / MG.grid));
+    const cols = Math.ceil(w / cell), rows = Math.ceil(h / cell), nc = cols * rows;
+    const R = new Float32Array(nc), G = new Float32Array(nc), B = new Float32Array(nc), L = new Float32Array(nc);
+    const hist = new Int32Array(256);
+    const step = Math.max(1, cell >> 3);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x0 = c * cell, y0 = r * cell, x1 = Math.min(w, x0 + cell), y1 = Math.min(h, y0 + cell);
+      hist.fill(0); let cnt = 0;
+      for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) { const p = (y * w + x) * 4; hist[lum(d[p], d[p + 1], d[p + 2])]++; cnt++; }
+      // ngưỡng: 10% điểm sáng nhất trong ô
+      let acc = 0, th = 255; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= cnt * 0.1) { th = v; break; } }
+      let sr = 0, sg = 0, sb = 0, n = 0;
+      for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+        const p = (y * w + x) * 4; if (lum(d[p], d[p + 1], d[p + 2]) >= th) { sr += d[p]; sg += d[p + 1]; sb += d[p + 2]; n++; }
+      }
+      const i = r * cols + c; R[i] = sr / n; G[i] = sg / n; B[i] = sb / n; L[i] = 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i];
+    }
+    // ô "không phải giấy" (ảnh, mảng tối): tối hơn hẳn mức giấy chung -> bỏ, nội suy từ ô bên cạnh
+    const sorted = Array.from(L).sort((a, b) => a - b), paper = sorted[Math.floor(sorted.length * 0.75)];
+    const ok = new Uint8Array(nc); for (let i = 0; i < nc; i++) ok[i] = L[i] >= paper * 0.72 ? 1 : 0;
+    if (!ok.some((v) => v)) ok.fill(1);
+    // cân bằng trắng CHUNG cho cả trang (trung vị tỉ lệ màu của các ô giấy) -> không bị ám màu cục bộ
+    const med = (arr) => { arr.sort((a, b) => a - b); return arr[arr.length >> 1] || 1; };
+    const kr = [], kg = [], kb = [];
+    for (let i = 0; i < nc; i++) if (ok[i] && L[i] > 0) { kr.push(R[i] / L[i]); kg.push(G[i] / L[i]); kb.push(B[i] / L[i]); }
+    const KR = med(kr), KG = med(kg), KB = med(kb);
+    for (let pass = 0; pass < cols + rows && ok.some((v) => !v); pass++) {
+      const nk = ok.slice();
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const i = r * cols + c; if (ok[i]) continue;
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
+          const j = rr * cols + cc; if (ok[j]) { sr += R[j]; sg += G[j]; sb += B[j]; n++; }
+        }
+        if (n) { R[i] = sr / n; G[i] = sg / n; B[i] = sb / n; nk[i] = 1; }
+      }
+      ok.set(nk);
+    }
+    // làm mượt lưới 2 lần (3x3)
+    const blur = (F) => { const o = new Float32Array(nc); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { let s = 0, n = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue; s += F[rr * cols + cc]; n++; } o[r * cols + c] = s / n; } return o; };
+    let fr = blur(blur(R)), fg = blur(blur(G)), fb = blur(blur(B));
+    // giữ nền không tối hơn giá trị thật quá nhiều (dùng max của thô và mượt để chữ dày không làm nền tối)
+    for (let i = 0; i < nc; i++) { fr[i] = Math.max(fr[i], R[i] * 0.98); fg[i] = Math.max(fg[i], G[i] * 0.98); fb[i] = Math.max(fb[i], B[i] * 0.98); }
+    fr = blur(fr); fg = blur(fg); fb = blur(fb);
+    // nền theo từng vùng chỉ dùng ĐỘ SÁNG; màu nền lấy theo cân bằng trắng chung
+    for (let i = 0; i < nc; i++) { const l = 0.299 * fr[i] + 0.587 * fg[i] + 0.114 * fb[i]; fr[i] = l * KR; fg[i] = l * KG; fb[i] = l * KB; }
+    return { fr, fg, fb, cols, rows, cell };
+  }
+  function applyMagic(d, w, h) {
+    const n = w * h, out = new Uint8ClampedArray(d.length);
+    const { fr, fg, fb, cols, rows, cell } = paperField(d, w, h);
+    // bảng tra đường cong cho tỉ lệ (pixel / nền) 0..1.2 theo bước 1/1024
+    const LUT = new Uint8Array(1229);
+    for (let k = 0; k < LUT.length; k++) {
+      const t = k / 1024;
+      let v = (t - MG.black) / (MG.white - MG.black);
+      v = v <= 0 ? 0 : v >= 1 ? 1 : Math.pow(v, MG.gamma);
+      LUT[k] = Math.round(v * 255);
+    }
+    // nền giấy theo từng hàng: nội suy lưới theo trục y 1 lần/hàng, rồi theo x (nhanh hơn nhiều so với từng điểm)
+    const rowR = new Float32Array(cols), rowG = new Float32Array(cols), rowB = new Float32Array(cols);
+    const BGr = new Float32Array(w), BGg = new Float32Array(w), BGb = new Float32Array(w);
+    const x0s = new Int32Array(w), x1s = new Int32Array(w), fxs = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      const gx = clamp((x + 0.5) / cell - 0.5, 0, cols - 1), x0 = Math.floor(gx);
+      x0s[x] = x0; x1s[x] = Math.min(cols - 1, x0 + 1); fxs[x] = gx - x0;
+    }
+    const bgRow = (y) => {
+      const gy = clamp((y + 0.5) / cell - 0.5, 0, rows - 1), y0 = Math.floor(gy), y1 = Math.min(rows - 1, y0 + 1), fy = gy - y0;
+      for (let c = 0; c < cols; c++) {
+        const a0 = y0 * cols + c, a1 = y1 * cols + c;
+        rowR[c] = fr[a0] + (fr[a1] - fr[a0]) * fy; rowG[c] = fg[a0] + (fg[a1] - fg[a0]) * fy; rowB[c] = fb[a0] + (fb[a1] - fb[a0]) * fy;
+      }
+      for (let x = 0; x < w; x++) {
+        const c0 = x0s[x], c1 = x1s[x], f = fxs[x];
+        BGr[x] = 1 / Math.max(8, rowR[c0] + (rowR[c1] - rowR[c0]) * f);
+        BGg[x] = 1 / Math.max(8, rowG[c0] + (rowG[c1] - rowG[c0]) * f);
+        BGb[x] = 1 / Math.max(8, rowB[c0] + (rowB[c1] - rowB[c0]) * f);
+      }
+    };
+    // lượt 1: độ sáng tương đối so với nền giấy (1 = đúng màu giấy)
+    const L = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      bgRow(y);
+      for (let x = 0; x < w; x++) { const i = y * w + x, p = 4 * i; L[i] = 0.299 * d[p] * BGr[x] + 0.587 * d[p + 1] * BGg[x] + 0.114 * d[p + 2] * BGb[x]; }
+    }
+    // tăng tương phản cục bộ TRƯỚC khi đẩy nền thành trắng: nét chữ mảnh, nhạt (hóa đơn in nhiệt)
+    // tối hơn hẳn xung quanh nên được kéo đậm lên; vết in hằn mờ, loang thì ít bị ảnh hưởng.
+    const rad = Math.max(2, Math.round(Math.max(w, h) / 700));
+    const tmp = new Float32Array(n), bl = new Float32Array(n);
+    for (let y = 0; y < h; y++) { let s = 0; const o = y * w; for (let x = -rad; x <= rad; x++) s += L[o + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { tmp[o + x] = s; s += L[o + Math.min(w - 1, x + rad + 1)] - L[o + Math.max(0, x - rad)]; } }
+    const k2 = 1 / ((2 * rad + 1) * (2 * rad + 1));
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -rad; y <= rad; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { bl[y * w + x] = s * k2; s += tmp[Math.min(h - 1, y + rad + 1) * w + x] - tmp[Math.max(0, y - rad) * w + x]; } }
+    // lượt 2: màu tương đối + độ nét cục bộ -> đường cong -> pixel
+    for (let y = 0; y < h; y++) { bgRow(y); for (let x = 0; x < w; x++) {
+      const i = y * w + x, p = 4 * i;
+      const delta = MG.sharp * (L[i] - bl[i]);
+      let r = d[p] * BGr[x] + delta, g = d[p + 1] * BGg[x] + delta, b = d[p + 2] * BGb[x] + delta;
+      const m = (r + g + b) / 3; // tăng màu quanh độ xám (dấu đỏ, chữ ký xanh)
+      r = m + (r - m) * MG.sat; g = m + (g - m) * MG.sat; b = m + (b - m) * MG.sat;
+      out[p] = LUT[Math.min(1228, Math.max(0, Math.round(r * 1024)))];
+      out[p + 1] = LUT[Math.min(1228, Math.max(0, Math.round(g * 1024)))];
+      out[p + 2] = LUT[Math.min(1228, Math.max(0, Math.round(b * 1024)))];
+      out[p + 3] = 255;
+    } }
+    return out;
+  }
+
+  // ---------- Làm nét TÀI LIỆU (bộ lọc của bản v14, người dùng đánh giá tốt) ----------
+  function bgGrid(lum, w, h) {
+    const B = Math.max(8, Math.round(Math.max(w, h) / 48));
+    const gw = Math.ceil(w / B), gh = Math.ceil(h / B);
+    const grid = new Float32Array(gw * gh);
+    const hist = new Uint16Array(64);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      hist.fill(0); let cnt = 0;
+      const xe = Math.min(w, (gx + 1) * B), ye = Math.min(h, (gy + 1) * B);
+      for (let y = gy * B; y < ye; y += 2) for (let x = gx * B; x < xe; x += 2) { hist[lum[y * w + x] >> 2]++; cnt++; }
+      let need = cnt * 0.08, v = 63;
+      for (; v > 0; v--) { need -= hist[v]; if (need <= 0) break; }
+      grid[gy * gw + gx] = v * 4 + 2;
+    }
+    const dil = new Float32Array(grid.length);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      let m = 0;
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const yy = Math.min(gh - 1, Math.max(0, y + j)), xx = Math.min(gw - 1, Math.max(0, x + k));
+        m = Math.max(m, grid[yy * gw + xx]);
+      }
+      dil[y * gw + x] = m;
+    }
+    return { grid: fBlur(fBlur(dil, gw, gh, 1), gw, gh, 1), gw, gh, B };
+  }
+  function sharpen3(p, w, h, amount) {
+    const n = w * h, L = new Uint8Array(n);
+    for (let i = 0; i < n; i++) L[i] = (77 * p[i * 4] + 150 * p[i * 4 + 1] + 29 * p[i * 4 + 2]) >> 8;
+    const k = amount / 9;
+    for (let y = 1; y < h - 1; y++) {
+      let i = y * w + 1;
+      for (let x = 1; x < w - 1; x++, i++) {
+        const a = i - w, b = i + w;
+        const s = L[a - 1] + L[a] + L[a + 1] + L[i - 1] + L[i] + L[i + 1] + L[b - 1] + L[b] + L[b + 1];
+        const d = (9 * L[i] - s) * k;
+        if (d > -2 && d < 2) continue;
+        const q = i << 2;
+        p[q] += d; p[q + 1] += d; p[q + 2] += d; // Uint8ClampedArray tự kẹp 0..255
+      }
+    }
+  }
+  function applyDocV14(d, w, h) {
+    const n = w * h, p = new Uint8ClampedArray(d);
+    const ch = [new Uint8Array(n), new Uint8Array(n), new Uint8Array(n)];
+    for (let i = 0; i < n; i++) { ch[0][i] = p[i * 4]; ch[1][i] = p[i * 4 + 1]; ch[2][i] = p[i * 4 + 2]; }
+    const grids = ch.map((c) => bgGrid(c, w, h));
+    const curve = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) { const t = i / 255; curve[i] = Math.round(255 * Math.min(1, Math.max(0, (Math.pow(t, 1.6) - 0.05) / 0.85))); }
+    const { gw, gh, B } = grids[0];
+    const cI = new Int32Array(w), cF = new Float32Array(w);
+    for (let x = 0; x < w; x++) { const gx = Math.min(gw - 1.001, Math.max(0, x / B - 0.5)); cI[x] = gx | 0; cF[x] = gx - (gx | 0); }
+    const rows = grids.map(() => new Float32Array(gw)), right = gw > 1 ? 1 : 0;
+    let i = 0;
+    for (let y = 0; y < h; y++) {
+      const gy = Math.min(gh - 1.001, Math.max(0, y / B - 0.5));
+      const iy = gy | 0, fy = gy - iy, r0 = iy * gw, r1 = gh > 1 ? r0 + gw : r0;
+      for (let c = 0; c < 3; c++) { const gr = grids[c].grid, row = rows[c]; for (let k = 0; k < gw; k++) row[k] = gr[r0 + k] * (1 - fy) + gr[r1 + k] * fy; }
+      for (let x = 0; x < w; x++, i++) {
+        const ix = cI[x], fx = cF[x], gx = 1 - fx, q = i << 2;
+        let bR = rows[0][ix] * gx + rows[0][ix + right] * fx; if (bR < 40) bR = 40;
+        let bG = rows[1][ix] * gx + rows[1][ix + right] * fx; if (bG < 40) bG = 40;
+        let bB = rows[2][ix] * gx + rows[2][ix + right] * fx; if (bB < 40) bB = 40;
+        let r = p[q] * 255 / bR, g2 = p[q + 1] * 255 / bG, b2 = p[q + 2] * 255 / bB;
+        if (r > 255) r = 255; if (g2 > 255) g2 = 255; if (b2 > 255) b2 = 255;
+        const L = 0.299 * r + 0.587 * g2 + 0.114 * b2;
+        const mx = Math.max(r, g2, b2), mn = Math.min(r, g2, b2);
+        const chroma = mx - mn, lo = L > 200 ? 75 : 38;
+        const keep = chroma <= lo ? 0 : chroma >= lo + 50 ? 1 : (chroma - lo) / 50;
+        r = L + (r - L) * keep; g2 = L + (g2 - L) * keep; b2 = L + (b2 - L) * keep;
+        p[q] = curve[r < 0 ? 0 : r | 0]; p[q + 1] = curve[g2 < 0 ? 0 : g2 | 0]; p[q + 2] = curve[b2 < 0 ? 0 : b2 | 0]; p[q + 3] = 255;
+      }
+    }
+    sharpen3(p, w, h, 1.1);
+    return p;
+  }
+
+  // ---------- Làm nét CCCD / thẻ (kiểu CamScanner: sáng, trắng, màu tươi, chữ đanh; ảnh chân dung vẫn tự nhiên) ----------
+  function applyCard(d, w, h) {
+    const n = w * h, p = new Uint8ClampedArray(d);
+    // điểm đen / trắng từng kênh theo phân vị (bỏ 0,5% tối nhất, 1,5% sáng nhất) -> cân bằng trắng + kéo giãn
+    const hs = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+    let cnt = 0;
+    const mx = Math.round(w * 0.04), my = Math.round(h * 0.04); // bỏ mép thẻ (bóng, viền)
+    for (let y = my; y < h - my; y += 2) for (let x = mx; x < w - mx; x += 2) { const q = (y * w + x) * 4; hs[0][p[q]]++; hs[1][p[q + 1]]++; hs[2][p[q + 2]]++; cnt++; }
+    const pct = (hh, f) => { let s = 0; for (let v = 0; v < 256; v++) { s += hh[v]; if (s >= cnt * f) return v; } return 255; };
+    const lo = hs.map((hh) => pct(hh, 0.005)), hi = hs.map((hh) => pct(hh, 0.985));
+    const loM = Math.min(...lo); // điểm đen chung -> không lệch màu vùng tối
+    const luts = hi.map((wv) => {
+      const t = new Uint8Array(256), span = Math.max(40, wv - loM);
+      for (let v = 0; v < 256; v++) {
+        let u = (v - loM) / span; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        u = Math.pow(u, 0.92);                              // sáng lên một chút
+        u = u < 0.5 ? 2 * u * u * 0.35 + u * 0.65 : u;     // tối sâu hơn chút ở chữ (tương phản)
+        t[v] = Math.round(255 * Math.min(1, u * 1.02));
+      }
+      return t;
+    });
+    for (let i = 0; i < n; i++) {
+      const q = i * 4;
+      let r = luts[0][p[q]], g = luts[1][p[q + 1]], b = luts[2][p[q + 2]];
+      const L = 0.299 * r + 0.587 * g + 0.114 * b, s = 1.22; // màu tươi hơn
+      p[q] = L + (r - L) * s; p[q + 1] = L + (g - L) * s; p[q + 2] = L + (b - L) * s; p[q + 3] = 255;
+    }
+    sharpen3(p, w, h, Math.max(w, h) > 1400 ? 1.3 : 0.9);
+    return p;
+  }
+
+  // ---------- LÀM PHẲNG trang cong (sách mở, giấy cong vênh) ----------
+  // Chia vùng chữ thành các dải dọc, đo độ lệch dọc của dòng chữ giữa 2 dải cạnh nhau, cộng dồn từ giữa ra
+  // -> đường cong bậc 2 theo x cho từng băng ngang, nội suy theo y -> kéo các dòng chữ thẳng lại.
+  // Trang vốn phẳng thì trả lại nguyên ảnh.
+  function fBlur(src, w, h, r) {
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length), win = 2 * r + 1;
+    for (let y = 0; y < h; y++) { let acc = 0; const row = y * w;
+      for (let x = -r; x <= r; x++) acc += src[row + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { tmp[row + x] = acc / win; acc += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)]; } }
+    for (let x = 0; x < w; x++) { let acc = 0;
+      for (let y = -r; y <= r; y++) acc += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < h; y++) { out[y * w + x] = acc / win; acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; } }
+    return out;
+  }
+  function solve3(M, b) {
+    const a = M.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < 3; c++) {
+      let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+      if (Math.abs(a[p][c]) < 1e-9) return null;
+      [a[c], a[p]] = [a[p], a[c]];
+      for (let r = 0; r < 3; r++) if (r !== c) { const k = a[r][c] / a[c][c]; for (let j = c; j < 4; j++) a[r][j] -= k * a[c][j]; }
+    }
+    return [a[0][3] / a[0][0], a[1][3] / a[1][1], a[2][3] / a[2][2]];
+  }
+  function flatten(d, W2, H2) {
+    // ảnh nhỏ ~760px để phân tích
+    const A = 760, k = Math.min(1, A / Math.max(W2, H2));
+    const w = Math.max(8, Math.round(W2 * k)), h = Math.max(8, Math.round(H2 * k));
+    const g = new Float32Array(w * h), ch = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const sy0 = Math.floor(y * H2 / h), sy1 = Math.max(sy0 + 1, Math.floor((y + 1) * H2 / h));
+      for (let x = 0; x < w; x++) {
+        const sx0 = Math.floor(x * W2 / w), sx1 = Math.max(sx0 + 1, Math.floor((x + 1) * W2 / w));
+        let r = 0, gg = 0, b = 0, n = 0;
+        for (let yy = sy0; yy < sy1; yy += 2) for (let xx = sx0; xx < sx1; xx += 2) { const p = (yy * W2 + xx) * 4; r += d[p]; gg += d[p + 1]; b += d[p + 2]; n++; }
+        r /= n; gg /= n; b /= n;
+        g[y * w + x] = 0.299 * r + 0.587 * gg + 0.114 * b;
+        ch[y * w + x] = Math.max(r, gg, b) - Math.min(r, gg, b);
+      }
+    }
+    // nét chữ: tối rõ so với nền giấy sáng, ít màu xung quanh
+    const rr = Math.max(4, Math.round(Math.max(w, h) / 40));
+    const bg = fBlur(fBlur(g, w, h, rr), w, h, rr), bgc = fBlur(fBlur(ch, w, h, rr), w, h, rr);
+    const ink = new Uint8Array(w * h);
+    for (let i = 0; i < ink.length; i++) {
+      if (!(bg[i] > 110 && g[i] < bg[i] * 0.8 && bg[i] - g[i] > 20)) continue;
+      if (bgc[i] > 42 || (ch[i] > 70 && g[i] > 80)) continue;
+      ink[i] = 1;
+    }
+    const colSum = new Float32Array(w), rowSum = new Float32Array(h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ink[y * w + x]; colSum[x] += v; rowSum[y] += v; }
+    const firstLast = (arr, thr) => { let a = 0, b = arr.length - 1; while (a < b && arr[a] < thr) a++; while (b > a && arr[b] < thr) b--; return [a, b]; };
+    const [tx0, tx1] = firstLast(colSum, h * 0.01), [ty0, ty1] = firstLast(rowSum, w * 0.01);
+    if (tx1 - tx0 < w * 0.4 || ty1 - ty0 < h * 0.3) return null;
+    const NS = 12, NB = 4, sw = (tx1 - tx0) / NS;
+    const P = [];
+    for (let s = 0; s < NS; s++) {
+      const a = Math.round(tx0 + s * sw), b = Math.round(tx0 + (s + 1) * sw), pr = new Float32Array(h);
+      for (let y = 0; y < h; y++) { let t = 0; for (let x = a; x < b; x++) t += ink[y * w + x]; pr[y] = t; }
+      P.push(fBlur(pr, h, 1, 1));
+    }
+    // khoảng cách dòng (tự tương quan)
+    const tot = new Float32Array(h); for (const pr of P) for (let y = 0; y < h; y++) tot[y] += pr[y];
+    let mean = 0; for (let y = ty0; y <= ty1; y++) mean += tot[y]; mean /= (ty1 - ty0 + 1);
+    let bestLag = 0, bestAc = 0, prevAc = Infinity, descending = true;
+    for (let lag = 4; lag < (ty1 - ty0) / 3; lag++) {
+      let ac = 0; for (let y = ty0; y + lag <= ty1; y++) ac += (tot[y] - mean) * (tot[y + lag] - mean);
+      if (descending) { if (ac > prevAc) descending = false; prevAc = ac; continue; }
+      if (ac > bestAc) { bestAc = ac; bestLag = lag; } else if (bestLag && ac < bestAc * 0.7) break;
+    }
+    if (!bestLag) return null;
+    const maxShift = Math.max(1, Math.round(bestLag * 0.4)), bandH = (ty1 - ty0) / NB;
+    const bandC = [], fits = [];
+    for (let bnd = 0; bnd < NB; bnd++) {
+      const ya = Math.round(ty0 + bnd * bandH), yb = Math.round(ty0 + (bnd + 1) * bandH);
+      bandC.push((ya + yb) / 2);
+      const step = [], conf = [];
+      for (let s = 0; s < NS - 1; s++) {
+        let bd = 0, bv = -1, n0 = 0, n1 = 0;
+        for (let y = ya; y < yb; y++) { n0 += P[s][y] * P[s][y]; n1 += P[s + 1][y] * P[s + 1][y]; }
+        for (let dd = -maxShift; dd <= maxShift; dd++) {
+          let v = 0; for (let y = ya; y < yb; y++) { const yy = y + dd; if (yy >= 0 && yy < h) v += P[s][y] * P[s + 1][yy]; }
+          if (v > bv) { bv = v; bd = dd; }
+        }
+        const c = n0 && n1 ? bv / Math.sqrt(n0 * n1) : 0;
+        step.push(c > 0.35 ? bd : 0); conf.push(c > 0.35 ? c : 0);
+      }
+      const mid = NS >> 1, D = new Float32Array(NS), Wt = new Float32Array(NS);
+      Wt[mid] = 1;
+      for (let s = mid; s < NS - 1; s++) { D[s + 1] = D[s] + step[s]; Wt[s + 1] = conf[s]; }
+      for (let s = mid - 1; s >= 0; s--) { D[s] = D[s + 1] - step[s]; Wt[s] = conf[s]; }
+      const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], Y = [0, 0, 0];
+      for (let s = 0; s < NS; s++) {
+        const t = ((tx0 + (s + 0.5) * sw) - w / 2) / (w / 2), v = [1, t, t * t], wt = Wt[s];
+        for (let i = 0; i < 3; i++) { Y[i] += wt * v[i] * D[s]; for (let j = 0; j < 3; j++) S[i][j] += wt * v[i] * v[j]; }
+      }
+      fits.push(solve3(S, Y) || [0, 0, 0]);
+    }
+    let maxD = 0;
+    for (const f of fits) for (const t of [-1, -0.5, 0, 0.5, 1]) maxD = Math.max(maxD, Math.abs(f[1] * t + f[2] * t * t));
+    if (maxD < 1.2) return null; // trang vốn đã phẳng
+    const f = W2 / w, lim = H2 * 0.06;
+    const Db = fits.map((c) => {
+      const arr = new Float32Array(W2);
+      for (let x = 0; x < W2; x++) { const t = (x / f - w / 2) / (w / 2); const v = (c[1] * t + c[2] * t * t) * f; arr[x] = Math.max(-lim, Math.min(lim, v)); }
+      return arr;
+    });
+    const o = new Uint8ClampedArray(W2 * H2 * 4), off = new Float32Array(W2), row = W2 * 4;
+    let i = 0;
+    for (let y = 0; y < H2; y++) {
+      const ya = y / f; let bi = 0;
+      while (bi < NB - 2 && ya > bandC[bi + 1]) bi++;
+      let t = (ya - bandC[bi]) / (bandC[bi + 1] - bandC[bi]); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const A0 = Db[bi], A1 = Db[bi + 1];
+      for (let x = 0; x < W2; x++) off[x] = A0[x] * (1 - t) + A1[x] * t;
+      for (let x = 0; x < W2; x++, i += 4) {
+        let sy = y + off[x]; if (sy < 0) sy = 0; else if (sy > H2 - 1.001) sy = H2 - 1.001;
+        const iy = sy | 0, fy = sy - iy, p = (iy * W2 + x) << 2, p2 = Math.min(p + row, d.length - 4);
+        o[i] = d[p] * (1 - fy) + d[p2] * fy;
+        o[i + 1] = d[p + 1] * (1 - fy) + d[p2 + 1] * fy;
+        o[i + 2] = d[p + 2] * (1 - fy) + d[p2 + 2] * fy;
+        o[i + 3] = 255;
+      }
+    }
+    return o;
+  }
+
+  /** filter id: 'document' (Làm nét) | 'original'  (còn giữ 'bw', 'gray', 'classic' cho tương thích) */
   function applyFilter(d, w, h, filter) {
     const f = String(filter || 'document');
     if (f === 'original') return d;
     if (f === 'gray') return applyGray(d);
+    if (f === 'classic') return applyDocument(d, w, h);
+    if (f === 'card') return applyCard(d, w, h);
+    if (f === 'magic2') return applyMagic(d, w, h);
     if (f === 'bw' || f.startsWith('bw:')) return applyBlackWhite(d, w, h, f.startsWith('bw:') ? +f.slice(3) : 50);
-    return applyDocument(d, w, h);
+    return applyDocV14(d, w, h);
   }
 
-  root.Detector = { detectQuad, refine, plausibility, isFullBleed, pickBest, scaleQuad, warp, warpSize, applyFilter, polyArea, orderCorners };
+  root.Detector = { flatten, detectQuad, refine, plausibility, isFullBleed, pickBest, scaleQuad, warp, warpSize, applyFilter, polyArea, orderCorners };
 })(typeof self !== 'undefined' ? self : globalThis);

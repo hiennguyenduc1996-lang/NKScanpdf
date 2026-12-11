@@ -1,5 +1,5 @@
 // Service worker: cache app shell so the app opens and works offline.
-const CACHE = 'nkscanpdf-v15'; // khớp APP_VERSION trong app.js
+const CACHE = 'nkscanpdf-v16'; // khớp APP_VERSION trong app.js
 const SHELL = [
   './camera.js',
   './scanner.js',

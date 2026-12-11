@@ -1,6 +1,6 @@
 // NKScanpdf — luồng làm việc theo OpenScan: Thư viện -> Camera -> Xem lại -> Tài liệu -> Xuất.
 // SỐ PHIÊN BẢN: mỗi lần phát hành tăng 1, đồng thời đổi CACHE trong sw.js thành 'nkscanpdf-v<số>'.
-const APP_VERSION = '15.0';
+const APP_VERSION = '16.0';
 (() => {
   document.querySelectorAll('.app-ver').forEach((el) => { el.textContent = 'v' + APP_VERSION; });
   const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ const APP_VERSION = '15.0';
   // ---------- Cài đặt ----------
   const settings = {
     filter: () => (localStorage.getItem('nk.filter') === 'original' ? 'original' : 'document'), // chỉ 2 chế độ, mặc định Làm nét
+    flat: () => localStorage.getItem('nk.flat') !== '0', // tự làm phẳng trang cong
     auto: () => localStorage.getItem('nk.auto') === '1',
   };
   function openSettings() {
@@ -35,7 +36,7 @@ const APP_VERSION = '15.0';
   function showEngine(b, err) {
     const txt = b === 'opencv' ? 'OpenCV 4.12' : (err ? 'Bộ nhận diện dự phòng' : 'Đang nạp OpenCV…');
     $('engine').textContent = txt;
-    $('setEngine').textContent = b === 'opencv' ? 'Nhận diện mép giấy: OpenCV.js 4.12 (giống OpenScan).'
+    $('setEngine').textContent = b === 'opencv' ? 'Nhận diện mép giấy: OpenCV.js 4.12.'
       : err ? 'Không nạp được OpenCV – đang dùng bộ nhận diện dự phòng.' : 'Đang nạp OpenCV (≈11 MB, chỉ lần đầu)…';
   }
   Scanner.onBackend(showEngine);
@@ -47,7 +48,9 @@ const APP_VERSION = '15.0';
   const effFilter = (p, doc) => {
     if (p.filter) return p.filter; // trang chuyển từ bản cũ (đã xử lý sẵn)
     const f = (doc && doc.filter) || settings.filter();
-    return f === 'original' ? 'original' : 'document';
+    // Làm phẳng trang cong: bật sẵn (trang phẳng thì giữ nguyên), tắt riêng từng tài liệu được
+    const flat = !p.card && !(doc && doc.flat === false) && settings.flat();
+    return (f === 'original' ? 'original' : 'document') + (flat ? '+flat' : '');
   };
   const renderKey = (p, f) => `${quadKey(p.quad)}|${p.rotation || 0}|${f}|${p.card ? 1 : 0}`;
 
@@ -109,11 +112,12 @@ const APP_VERSION = '15.0';
       const dt = new Date(d.updated);
       el.innerHTML = `<div class="dthumb loading"><img alt=""></div>
         <div class="dmeta"><div class="dname"></div><div class="dsub">${d.order.length} trang · ${dt.toLocaleDateString('vi-VN')} ${dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${d.card ? ' · CCCD' : ''}</div></div>
-        <button data-a="ren" aria-label="Đổi tên">${ic('edit')}</button><button data-a="del" class="del" aria-label="Xóa">${ic('trash')}</button>`;
+        <button data-a="ren" aria-label="Đổi tên">${ic('edit')}</button><button data-a="pdf" class="pdf" aria-label="Xuất PDF">${ic('pdf')}</button><button data-a="del" class="del" aria-label="Xóa">${ic('trash')}</button>`;
       el.querySelector('.dname').textContent = d.name;
       el.onclick = (e) => {
         const a = e.target.closest('button')?.dataset.a;
         if (a === 'ren') renameDoc(d).then(renderLibrary);
+        else if (a === 'pdf') exportFromLibrary(d.id);
         else if (a === 'del') deleteDoc(d);
         else openDoc(d.id);
       };
@@ -124,6 +128,14 @@ const APP_VERSION = '15.0';
     show('libWrap', docs.length > 0);
     show('fab', docs.length > 0);
     if ($('doc').classList.contains('hidden')) $('status').textContent = docs.length ? `${docs.length} tài liệu` : 'Sẵn sàng';
+  }
+  // Xuất PDF ngay từ danh sách tài liệu (không cần mở tài liệu)
+  async function exportFromLibrary(id) {
+    curDoc = await DB.doc(id);
+    if (!curDoc) return;
+    curPages = await DB.pagesOf(curDoc);
+    built = null;
+    openExport();
   }
   async function renameDoc(d) {
     const n = prompt('Tên tài liệu', d.name);
@@ -468,7 +480,8 @@ const APP_VERSION = '15.0';
   function curFilter() { return curDoc.filter === 'original' ? 'original' : 'document'; }
   function renderDoc() {
     $('docName').textContent = curDoc.name;
-    document.querySelectorAll('#filterBar .rb').forEach((b) => b.classList.toggle('active', b.dataset.f === curFilter()));
+    document.querySelectorAll('#filterBar .rb[data-f]').forEach((b) => b.classList.toggle('active', b.dataset.f === curFilter()));
+    $('flatBtn').classList.toggle('active', curDoc.flat !== false);
     const box = $('docPages'); box.innerHTML = '';
     const n = curPages.length;
     curPages.forEach((p, i) => {
@@ -517,7 +530,8 @@ const APP_VERSION = '15.0';
   $('docTitle').onclick = async () => { if (await renameDoc(curDoc)) renderDoc(); };
   $('filterBar').onclick = async (e) => {
     const b = e.target.closest('.rb'); if (!b || !curDoc) return;
-    curDoc.filter = b.dataset.f;
+    if (b.id === 'flatBtn') { curDoc.flat = curDoc.flat === false; toast(curDoc.flat ? 'Đã bật làm phẳng trang cong' : 'Đã tắt làm phẳng trang cong'); }
+    else curDoc.filter = b.dataset.f;
     await touchDoc(); renderDoc();
   };
   $('docAdd').onclick = () => openCameraFor(curDoc.id, !!curDoc.card);
@@ -604,8 +618,8 @@ const APP_VERSION = '15.0';
   }
   async function buildPdf() {
     $('doShare').disabled = $('doDownload').disabled = $('doImages').disabled = true;
-    const size = $('optSize').value, q = $('optQuality').value, doc = curDoc;
-    const key = [size, q, fileBase(), curPages.map((p) => p.id + ':' + renderKey(p, effFilter(p, doc))).join(',')].join('|');
+    const size = $('optSize').value, q = $('optQuality').value, doc = curDoc, cm = $('optCard').value;
+    const key = [size, q, cm, fileBase(), curPages.map((p) => p.id + ':' + renderKey(p, effFilter(p, doc))).join(',')].join('|');
     if (built && built.key === key) { $('doShare').disabled = $('doDownload').disabled = $('doImages').disabled = false; return built; }
     const enc = [];
     for (let i = 0; i < curPages.length; i++) {
@@ -614,17 +628,18 @@ const APP_VERSION = '15.0';
       if (curDoc !== doc) return null;
     }
     $('sheetInfo').textContent = 'Đang tạo PDF…';
-    const { blob, sheets } = PDF.build(enc, size, fileBase());
+    const { blob, sheets } = PDF.build(enc, size, fileBase(), cm);
     built = { key, blob, jpgs: enc.map((e) => e.blob) };
     $('sheetInfo').textContent = `${curPages.length} ảnh → ${sheets} trang PDF · ${(blob.size / 1048576).toFixed(2)} MB`;
     $('doShare').disabled = $('doDownload').disabled = $('doImages').disabled = false;
     return built;
   }
-  const openExport = () => { if (!curPages.length) return; $('optName').value = curDoc.name; show('sheet'); buildPdf().catch((e) => { $('sheetInfo').textContent = 'Lỗi: ' + e.message; }); };
+  const openExport = () => { if (!curPages.length) return; $('optName').value = curDoc.name; show('optCardRow', curPages.some((p) => p.card)); $('optCard').value = localStorage.getItem('nk.cardLayout') || 'pair'; show('sheet'); buildPdf().catch((e) => { $('sheetInfo').textContent = 'Lỗi: ' + e.message; }); };
   $('docExport').onclick = openExport;
-  $('sheetClose').onclick = () => show('sheet', false);
+  $('sheetClose').onclick = () => { show('sheet', false); if ($('doc').classList.contains('hidden')) loadLibrary(); };
   $('sheet').onclick = (e) => { if (e.target === $('sheet')) show('sheet', false); };
   $('optSize').onchange = $('optQuality').onchange = () => buildPdf();
+  $('optCard').onchange = () => { localStorage.setItem('nk.cardLayout', $('optCard').value); buildPdf(); };
   let nameT;
   $('optName').oninput = () => {
     built = null; $('doShare').disabled = $('doDownload').disabled = true;
@@ -637,7 +652,7 @@ const APP_VERSION = '15.0';
   };
   $('docShare').onclick = async () => {
     if (!curPages.length) return;
-    $('optName').value = curDoc.name;
+    $('optName').value = curDoc.name; $('optCard').value = localStorage.getItem('nk.cardLayout') || 'pair';
     toast('Đang tạo PDF…', 1500);
     const b = await buildPdf();
     if (b) shareOrDownload([new File([b.blob], fileBase() + '.pdf', { type: 'application/pdf' })], fileBase());
@@ -678,7 +693,7 @@ const APP_VERSION = '15.0';
     show('pageShare');
     try {
       const enc = await encodePage(p, 'max');
-      const { blob } = PDF.build([enc], 'a4', name);
+      const { blob } = PDF.build([enc], 'a4', name, 'single');
       pageFiles = { jpg: enc.blob, pdf: blob };
       $('psInfo').textContent = `Ảnh ${(enc.blob.size / 1048576).toFixed(2)} MB · PDF ${(blob.size / 1048576).toFixed(2)} MB`;
       ['psJpg', 'psPdf', 'psSave'].forEach((id) => ($(id).disabled = false));
