@@ -168,14 +168,9 @@
       <button id="docShare" class="appbar-btn" aria-label="Chia sẻ PDF"><svg class="ic light"><use href="#i-share"/></svg></button>
     </header>
     <nav class="ribbon" id="filterBar">
-      <button class="rb" data-f="document"><svg class="ic"><use href="#i-magic"/></svg>Tài liệu</button>
-      <button class="rb" data-f="bw"><svg class="ic"><use href="#i-bw"/></svg>Đen trắng</button>
-      <button class="rb" data-f="gray"><svg class="ic"><use href="#i-gray"/></svg>Xám</button>
+      <button class="rb" data-f="document"><svg class="ic"><use href="#i-magic"/></svg>Làm nét</button>
       <button class="rb" data-f="original"><svg class="ic"><use href="#i-color"/></svg>Gốc</button>
     </nav>
-    <div id="bwRow" class="bw-row hidden">
-      <span>Độ đậm</span><input id="bwLevel" type="range" min="0" max="100" step="5" value="50"><b id="bwVal">50</b>
-    </div>
     <div class="workspace">
       <div id="docPages" class="pages"></div>
     </div>
@@ -272,15 +267,13 @@
           <legend>Quét</legend>
           <label class="row">Bộ lọc mặc định
             <select id="setFilter">
-              <option value="document">Tài liệu (làm nét)</option>
-              <option value="bw">Đen trắng</option>
-              <option value="gray">Xám</option>
+              <option value="document">Làm nét</option>
               <option value="original">Gốc</option>
             </select>
           </label>
           <label class="row">Tự chụp khi giữ yên<input id="setAuto" type="checkbox" class="switch"></label>
         </fieldset>
-        <p class="info">CCCD luôn giữ màu gốc. Ảnh gốc từ camera được giữ lại để bạn chỉnh góc, đổi bộ lọc bất cứ lúc nào.</p>
+        <p class="info">Mặc định mọi trang (cả CCCD) đều được làm nét: nền trắng, chữ đậm rõ. Ảnh chụp chỉ được giữ trong máy để bạn kéo lại góc khi cần; file xuất ra luôn là bản đã làm nét.</p>
         <p id="setEngine" class="info"></p>
         <button id="setClose" class="btn-main">Xong</button>
       </div>
@@ -294,7 +287,7 @@
       <div class="dlg-body help">
         <p><b>1. Quét</b> – đưa giấy vào khung hình. Khung xanh là mép giấy app nhận được (OpenCV), giữ yên máy thì khung chuyển vàng. Bấm nút chụp, lật trang và chụp tiếp. Muốn app tự chụp: bật <i>Tự chụp</i>.</p>
         <p><b>2. Xem lại</b> – bấm <i>Xong</i>. App nhận lại mép giấy trên ảnh nét, trang nào ghi <i>Kiểm tra góc</i> thì bấm vào để kéo 4 góc. Bấm <i>Lưu</i> để cất vào thư viện.</p>
-        <p><b>3. Tài liệu</b> – chọn bộ lọc <i>Tài liệu / Đen trắng / Xám / Gốc</i> cho cả tài liệu, xoay, đổi thứ tự, xóa trang, đổi tên rồi <i>Xuất PDF</i> hoặc chia sẻ từng trang.</p>
+        <p><b>3. Tài liệu</b> – chọn <i>Làm nét</i> (mặc định) hoặc <i>Gốc</i> cho cả tài liệu, xoay, đổi thứ tự, xóa trang, đổi tên rồi <i>Xuất PDF</i> hoặc chia sẻ từng trang.</p>
         <p><b>4. CCCD</b> – bấm <i>CCCD</i>, chụp mặt trước rồi mặt sau. Khi xuất A4, 2 mặt nằm trên 1 hàng, đúng kích thước thật.</p>
         <p><b>5. Cài app</b> – Android (Chrome): bấm <i>Cài app</i>. iPhone (Safari): nút Chia sẻ → <i>Thêm vào MH chính</i>.</p>
         <p class="muted">Ảnh chỉ xử lý và lưu trên máy của bạn, không gửi lên mạng. Nhận diện mép giấy dựa trên OpenScan (Apache-2.0) và OpenCV.</p>

@@ -17,7 +17,7 @@ const APP_VERSION = '15.0';
 
   // ---------- Cài đặt ----------
   const settings = {
-    filter: () => localStorage.getItem('nk.filter') || 'document',
+    filter: () => (localStorage.getItem('nk.filter') === 'original' ? 'original' : 'document'), // chỉ 2 chế độ, mặc định Làm nét
     auto: () => localStorage.getItem('nk.auto') === '1',
   };
   function openSettings() {
@@ -45,9 +45,9 @@ const APP_VERSION = '15.0';
   // ---------- Tiện ích trang ----------
   const quadKey = (q) => (q ? q.map((v) => Math.round(v)).join(',') : 'full');
   const effFilter = (p, doc) => {
-    if (p.card || p.filter) return p.card ? 'original' : p.filter;
+    if (p.filter) return p.filter; // trang chuyển từ bản cũ (đã xử lý sẵn)
     const f = (doc && doc.filter) || settings.filter();
-    return f === 'bw' ? `bw:${doc && doc.bw != null ? doc.bw : 50}` : f;
+    return f === 'original' ? 'original' : 'document';
   };
   const renderKey = (p, f) => `${quadKey(p.quad)}|${p.rotation || 0}|${f}|${p.card ? 1 : 0}`;
 
@@ -264,7 +264,7 @@ const APP_VERSION = '15.0';
     const on = !batch.pages.every((p) => p.card);
     batch.pages.forEach((p) => (p.card = on));
     renderReview();
-    toast(on ? 'Thẻ/CCCD: nắn đúng tỉ lệ thẻ, giữ màu gốc, 2 mặt in chung 1 trang A4' : 'Đã tắt chế độ thẻ', 3000);
+    toast(on ? 'Thẻ/CCCD: nắn đúng tỉ lệ thẻ, 2 mặt in chung 1 trang A4' : 'Đã tắt chế độ thẻ', 3000);
   };
   function closeBatch() { batch = null; show('review', false); }
   $('rvCancel').onclick = () => {
@@ -465,12 +465,10 @@ const APP_VERSION = '15.0';
     show('doc');
     renderDoc();
   }
-  function curFilter() { return curDoc.filter || 'document'; }
+  function curFilter() { return curDoc.filter === 'original' ? 'original' : 'document'; }
   function renderDoc() {
     $('docName').textContent = curDoc.name;
     document.querySelectorAll('#filterBar .rb').forEach((b) => b.classList.toggle('active', b.dataset.f === curFilter()));
-    show('bwRow', curFilter() === 'bw');
-    $('bwLevel').value = curDoc.bw != null ? curDoc.bw : 50; $('bwVal').textContent = $('bwLevel').value;
     const box = $('docPages'); box.innerHTML = '';
     const n = curPages.length;
     curPages.forEach((p, i) => {
@@ -520,14 +518,7 @@ const APP_VERSION = '15.0';
   $('filterBar').onclick = async (e) => {
     const b = e.target.closest('.rb'); if (!b || !curDoc) return;
     curDoc.filter = b.dataset.f;
-    localStorage.setItem('nk.filter', curDoc.filter); // nhớ cho lần quét sau (giống OpenScan)
     await touchDoc(); renderDoc();
-  };
-  let bwT;
-  $('bwLevel').oninput = () => {
-    $('bwVal').textContent = $('bwLevel').value;
-    clearTimeout(bwT);
-    bwT = setTimeout(async () => { curDoc.bw = +$('bwLevel').value; await touchDoc(); renderDoc(); }, 350);
   };
   $('docAdd').onclick = () => openCameraFor(curDoc.id, !!curDoc.card);
   $('docImport').onclick = () => { newBatch(curDoc.id, false); $('fileGallery').click(); };
