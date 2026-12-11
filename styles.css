@@ -276,6 +276,7 @@ button:disabled { cursor: default; }
 .page .thumb.loading .pending { display: grid; }
 .page .thumb.loading img { opacity: .35; }
 .page .thumb.failed img { opacity: .2; }
+.thumb.failed::after { content: 'Ảnh lỗi – hãy chụp lại'; position: absolute; inset: auto 6px 40% 6px; text-align: center; font-size: 12px; color: #b42318; font-weight: 600; }
 .page .badge.warn { top: auto; bottom: 6px; right: 6px; background: var(--do); color: #fff; }
 #review .workspace, #doc .workspace { padding-bottom: 20px; }
 #review .info { margin: 0 2px 12px; }

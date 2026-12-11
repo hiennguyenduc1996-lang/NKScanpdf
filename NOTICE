@@ -9,10 +9,6 @@ detector.js is a JavaScript port of OpenScan's document detection
 and the capture flow in camera.js follows OpenScan's BatchScanViewModel.
 These files were modified from the original Kotlin sources.
 
-This product includes OpenCV.js 4.12 (opencv-1.js + opencv-2.js, https://opencv.org/),
-distributed through the npm package @techstark/opencv-js,
-licensed under the Apache License, Version 2.0.
-
 You may obtain a copy of the Apache License, Version 2.0 at
 http://www.apache.org/licenses/LICENSE-2.0
 

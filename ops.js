@@ -49,6 +49,9 @@
 
   /** Normalizes a camera/gallery image: upright (EXIF), ≤ maxDim, JPEG. */
   async function normalize({ blob, maxDim, quality }) {
+    // CHÉP hẳn nội dung ảnh ra ngay: tệp do điện thoại đưa (thư viện / camera hệ thống) chỉ là tham chiếu
+    // tới tệp tạm, lưu nguyên vào máy thì sau này có thể báo "An error occurred reading the blob"
+    blob = new Blob([await blob.arrayBuffer()], { type: blob.type || 'image/jpeg' });
     const bmp = await createImageBitmap(blob);
     // ảnh đã đủ nhỏ và đúng định dạng -> giữ nguyên tệp gốc (không nén lại, không mất chi tiết)
     if (Math.max(bmp.width, bmp.height) <= (maxDim || 3200) && /^image\/(jpeg|png|webp)$/.test(blob.type)) {

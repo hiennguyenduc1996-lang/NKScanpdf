@@ -1,5 +1,5 @@
 // Màn camera — làm theo OpenScan (BatchScanViewModel):
-//  • cứ 160 ms dò khung giấy 1 lần bằng OpenCV (luồng nền)
+//  • cứ 160 ms dò khung giấy 1 lần (luồng nền)
 //  • 2 lần dò liên tiếp lệch < 4,5% đường chéo và giấy chiếm ≥ 8% khung -> "đứng yên" (khung vàng)
 //  • Tự chụp (bật trong Cài đặt, mặc định TẮT): đứng yên + đã qua 1,1 s từ lần chụp trước
 //    + đã sang trang mới (giấy rời khỏi khung hoặc dời chỗ hẳn) -> chụp

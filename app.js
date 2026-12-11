@@ -1,6 +1,6 @@
 // NKScanpdf — luồng làm việc theo OpenScan: Thư viện -> Camera -> Xem lại -> Tài liệu -> Xuất.
 // SỐ PHIÊN BẢN: mỗi lần phát hành tăng 1, đồng thời đổi CACHE trong sw.js thành 'nkscanpdf-v<số>'.
-const APP_VERSION = '17.1';
+const APP_VERSION = '18.0';
 (() => {
   document.querySelectorAll('.app-ver').forEach((el) => { el.textContent = 'v' + APP_VERSION; });
   const $ = (id) => document.getElementById(id);
@@ -32,12 +32,10 @@ const APP_VERSION = '17.1';
   $('settings').onclick = (e) => { if (e.target === $('settings')) show('settings', false); };
   $('btnSettings').onclick = $('btnSettings2').onclick = openSettings;
 
-  // ---------- Bộ nhận diện (OpenCV) ----------
-  function showEngine(b, err) {
-    const txt = b === 'opencv' ? 'OpenCV 4.12' : (err ? 'Bộ nhận diện dự phòng' : 'Đang nạp OpenCV…');
-    $('engine').textContent = txt;
-    $('setEngine').textContent = b === 'opencv' ? 'Nhận diện mép giấy: OpenCV.js 4.12.'
-      : err ? 'Không nạp được OpenCV – đang dùng bộ nhận diện dự phòng.' : 'Đang nạp OpenCV (≈11 MB, chỉ lần đầu)…';
+  // ---------- Bộ nhận diện (viết bằng JavaScript, chạy offline, không cần tải thêm) ----------
+  function showEngine() {
+    $('engine').textContent = 'Sẵn sàng';
+    $('setEngine').textContent = 'Nhận diện mép giấy: bộ xử lý tích hợp, chạy offline, không cần tải thêm.';
   }
   Scanner.onBackend(showEngine);
   Scanner.start();
@@ -52,7 +50,9 @@ const APP_VERSION = '17.1';
     const flat = !p.card && !(doc && doc.flat === false) && settings.flat();
     return (f === 'original' ? 'original' : 'document') + (flat ? '+flat' : '');
   };
-  const renderKey = (p, f) => `${quadKey(p.quad)}|${p.rotation || 0}|${f}|${p.card ? 1 : 0}`;
+  // FX: đổi số này mỗi khi sửa bộ lọc -> ảnh đã lưu sẵn (ảnh nhỏ, bản nét) được làm lại theo bộ lọc mới
+  const FX = 'fx3';
+  const renderKey = (p, f) => `${FX}|${quadKey(p.quad)}|${p.rotation || 0}|${f}|${p.card ? 1 : 0}`;
 
   // ảnh nhỏ: id|key -> objectURL (dùng chung giữa các màn)
   const thumbCache = new Map(), thumbWait = new Map();
@@ -60,8 +60,14 @@ const APP_VERSION = '17.1';
     const k = p.id + '|' + renderKey(p, f);
     if (thumbCache.has(k)) return Promise.resolve(thumbCache.get(k));
     if (thumbWait.has(k)) return thumbWait.get(k);
+    // ảnh nhỏ đã lưu sẵn trong máy -> hiện ngay, không phải xử lý lại
+    if (p.thumb && p.thumbKey === k) { const u = URL.createObjectURL(p.thumb); thumbCache.set(k, u); return Promise.resolve(u); }
     const pr = Scanner.call('render', { blob: p.orig, quad: p.quad, rotation: p.rotation || 0, filter: f, maxEdge: THUMB_EDGE, quality: 0.8, card: !!p.card })
-      .then((r) => { const u = URL.createObjectURL(r.blob); thumbCache.set(k, u); thumbWait.delete(k); return u; })
+      .then((r) => {
+        const u = URL.createObjectURL(r.blob); thumbCache.set(k, u); thumbWait.delete(k);
+        if (p.docId) { p.thumb = r.blob; p.thumbKey = k; DB.putPage(p).catch(() => {}); } // trang đã lưu: cất ảnh nhỏ
+        return u;
+      })
       .catch((e) => { thumbWait.delete(k); throw e; });
     thumbWait.set(k, pr);
     return pr;

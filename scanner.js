@@ -3,7 +3,7 @@
 const Scanner = (() => {
   let worker = null, seq = 0, mainReady = null, useMain = false;
   const wait = new Map();
-  let backend = 'cvlite';
+  let backend = 'js';
   const listeners = [];
 
   function start() {
@@ -66,5 +66,5 @@ const Scanner = (() => {
     });
   }
 
-  return { start, call, backend: () => (useMain ? 'cvlite' : backend), onBackend: (f) => listeners.push(f) };
+  return { start, call, backend: () => backend, onBackend: (f) => listeners.push(f) };
 })();
